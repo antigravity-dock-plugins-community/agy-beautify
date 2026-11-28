@@ -1,8 +1,8 @@
 {
   "name": "agy-beautify",
   "displayName": "AGY Beautify",
-  "version": "1.7.0",
-  "description": "All-in-one Antigravity beautification & productivity suite: real-time Liquid Glass/Frosted/Solid & Light/Dark Quick Studio with native titlebar overlay sync, zero-dependency in-pane Office document preview (Word .docx / Excel .xlsx / PowerPoint .pptx / CSV with live auto-refresh), built-in No-TUN Proxy Bridge (Desktop & optional Start Menu / ~/Applications launcher), live quota & reset time countdown, draggable auto-compact context threshold (/compact), full-pane Token & USD Monitor, Gemini Starlight effort slider, full Chinese UI localization, right-click reveal file, and one-click GitHub Release self-update.",
+  "version": "1.7.1",
+  "description": "All-in-one Antigravity beautification & productivity suite (v1.7.1 Advanced Pre-release): adds opt-in Windows DLL Proxy Injection mode (on-demand SHA-256 verified integration with yuaotian/antigravity-proxy, zero bundled binaries) alongside Liquid Glass/Light/Dark Quick Studio, zero-dependency side-panel Office preview (Word/Excel/PPT/CSV), No-TUN Proxy Bridge (Desktop & Start Menu), live quota reset countdown, auto-compact (/compact), Token & USD Monitor, Gemini Starlight slider, full Chinese localization, right-click reveal file, and GitHub Release self-update.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "/agy-beautify 打开 AGY Beautify 液态玻璃与美化控制台",

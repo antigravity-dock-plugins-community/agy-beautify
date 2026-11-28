@@ -8,7 +8,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Antigravity-2.0%2B-6366f1?style=flat-square" alt="Antigravity 2.0+" />
-    <img src="https://img.shields.io/badge/Version-1.7.0-10b981?style=flat-square" alt="Version 1.7.0" />
+    <img src="https://img.shields.io/badge/Version-1.7.1%20(Advanced)-f59e0b?style=flat-square" alt="Version 1.7.1 Advanced" />
     <img src="https://img.shields.io/badge/Dependencies-Zero-38bdf8?style=flat-square" alt="Zero Dependencies" />
     <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="MIT License" />
   </p>
@@ -135,6 +135,24 @@ Antigravity 底层 `language_server` 默认不读取系统代理（Windows WinIN
   - **模式二（可选）**：同步用户级/会话级环境变量（Windows 写入用户级环境变量；macOS 通过 `launchctl setenv` 同步，让 Dock / 聚焦搜索直接启动原图标也能免 TUN）；
   - 在 `AGY Beautify 侧边栏 → 代理功能` 中随时可点击 **「🖥 生成/修复桌面图标」**、**「🔍 测试代理连通性」**（同时显示真实往返 RTT 与冷建连耗时）或 **「↩ 一键还原」**。
 
+### 🧪 进阶可选：Windows DLL 强力注入模式（仅限 `v1.7.1` 进阶版 · 默认关闭）
+
+> ⚠️ **版本推送策略说明**：`v1.7.1` 仅作为 **GitHub Pre-release（进阶可选版）** 发布，**不会推送给普通用户的自动更新检查**（普通用户检测更新仍停留在稳定版 `v1.7.0`，不受任何影响）。若你不需要 DLL 注入，请直接继续使用 `v1.7.0`。
+
+- **适用人群（进阶用户）**：
+  - 希望双击官方原桌面图标 / 任务栏图标 / `antigravity://` 协议唤醒也能自动免 TUN（无需专属快捷方式）；
+  - 需要接管**不读取 `HTTP_PROXY` 环境变量的底层二进制 / MCP / Go / Rust 子进程**；
+  - 需要原生 **SOCKS5（含账号密码认证）+ UDP/QUIC + FakeIP（防本地 DNS 污染）** 流量代理。
+- **架构原则（零内置二进制，按需拉取校验）**：
+  - AGY Beautify 本体与 Release 压缩包**依然不内置任何 `.dll` / `.exe` 二进制文件**，保持纯净轻量；
+  - 仅在 Windows 端进入 `AGY Beautify 侧边栏 → 代理功能`，手动展开折叠的 **「🧪 进阶：Windows DLL 强力注入（可选 · 仅进阶用户）」** 并点击 **「⬇ 下载并部署 DLL 补丁」** 时，才会按需从开源项目 [**`yuaotian/antigravity-proxy`**](https://github.com/yuaotian/antigravity-proxy)（**BSD-2-Clause License**）拉取官方 Release、执行 **SHA-256 完整性校验**与 PE 头验证，将 `version.dll` 与自动同步的 `config.json` 部署到 Antigravity 安装目录（同时保留本地离线缓存）。
+- **风险与清理说明**：
+  - DLL 侧载与子进程 Hook 行为**可能触发 Windows Defender / 火绒 / 360 等杀毒软件误报**，如遇拦截请自行评估后决定是否放行或改回默认零入侵模式；
+  - Antigravity 官方更新若覆盖清除了 `version.dll`，面板会自动提示并支持 **「↻ 从本地缓存一键恢复 DLL」**；
+  - 随时可点击 **「🗑 卸载 DLL 补丁」** 或 **「↩ 一键还原」** 干净移除 `version.dll` 与 `config.json`（若 DLL 正被运行中的进程占用，会自动移出加载路径并在下次重启后彻底清理）。
+- **如何获取 `v1.7.1` 进阶版**：
+  - 前往 GitHub Releases 手动下载 **`v1.7.1` (Pre-release)** 的 `agy-beautify-v1.7.1.zip` 解压覆盖至 `~/.gemini/config/plugins/agy-beautify/`，或使用分支克隆：`git clone -b advanced/v1.7.1 https://github.com/hongyanmo/agy-beautify.git`。
+
 ### 后续如何更新（v1.5.0+）
 
 - **自动一键更新（推荐）**：从 `v1.5.0` 起内置 GitHub Release 更新器。有新版本发布时，底栏快捷浮窗、监控台顶栏与侧边栏 **「代理功能」** 面板底部都会出现更新提示，点击 **「一键更新」** 即可自动下载、SHA-256 校验、覆盖并热重载生效，**你的个人配置与自定义壁纸完全保留**。
@@ -160,6 +178,7 @@ agy-beautify/
 │   ├── path_utils.mjs               # 跨平台本地路径解析与文件管理器定位
 │   ├── updater.mjs                  # GitHub Release 检测、SHA-256 校验与原子热更新引擎
 │   ├── proxy_bridge.mjs             # 免 TUN 代理助手（自动生成桌面快捷方式、系统代理探测、专属无黑框启动器、一键备份还原与测速）
+│   ├── dll_proxy.mjs                # 进阶可选：Windows DLL 注入桥接（零内置二进制，按需拉取并 SHA-256 校验 yuaotian/antigravity-proxy）
 │   ├── setup_notun.mjs              # 独立脚本：未打开 Antigravity 前也能一键生成桌面「Antigravity (免 TUN)」快捷方式
 │   ├── ui_html.mjs & ui_script.mjs  # 侧边栏美化控制台界面
 │   └── beautify.test.mjs            # Node 原生单元测试

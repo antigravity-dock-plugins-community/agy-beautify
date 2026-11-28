@@ -1,9 +1,21 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { deflateRawSync } from 'node:zlib';
+import {
+  buildDllProxyConfig,
+  cleanupStaleDllBackups,
+  deployDllFilesToDir,
+  extractVersionDllFromZipBuffer,
+  inspectDllProxyStatus,
+  parseSha256Sums,
+  pickUpstreamDllReleaseAssets,
+  removeDllFilesFromDir,
+  syncDllProxyConfigs,
+} from './dll_proxy.mjs';
 import { translateUiText } from './i18n_dict.mjs';
 import { isOfficePreviewable, previewOfficeFile, statOfficeFile } from './office_preview.mjs';
 import { buildExplorerSelectArgs, resolveRevealTarget, uriOrPathToLocal } from './path_utils.mjs';
@@ -747,6 +759,138 @@ test('proxy_bridge Start Menu / ~/Applications shortcut option creates and remov
       assert.equal(existsSync(join(deskDir, 'Antigravity (免 TUN).lnk')), false);
       assert.equal(existsSync(join(smDir, 'Antigravity (免 TUN).lnk')), false);
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('dll_proxy parses SHA256SUMS, builds Antigravity 2.0 config, verifies ZIP/PE, deploys, syncs, detects update wipes, and uninstalls cleanly', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-dll-proxy-test-'));
+  try {
+    // 1. Semver guard: pre-release v1.7.1 never gets downgraded by stable v1.7.0, and upgrades to v1.8.0
+    assert.equal(compareSemver('1.7.0', '1.7.1'), -1);
+    assert.equal(compareSemver('1.8.0', '1.7.1'), 1);
+
+    // 2. SHA256SUMS parsing & upstream release asset picker
+    const sums = parseSha256Sums(
+      '479feaeafc0e7ca7dfd9d1932c0f3610d1ea2b3e9cbcd7a9066f109039e4cf84  antigravity-proxy-v2.6.6-ide-win-x64.zip\n'
+      + 'a274cb723f36f8c3fa736736f435b76d7784f3cdffef33075e38d105cd984eca *antigravity-proxy-v2.6.6-ide-win-x86.zip\n',
+    );
+    assert.equal(sums.get('antigravity-proxy-v2.6.6-ide-win-x64.zip'), '479feaeafc0e7ca7dfd9d1932c0f3610d1ea2b3e9cbcd7a9066f109039e4cf84');
+    assert.equal(sums.get('antigravity-proxy-v2.6.6-ide-win-x86.zip'), 'a274cb723f36f8c3fa736736f435b76d7784f3cdffef33075e38d105cd984eca');
+
+    const picked = pickUpstreamDllReleaseAssets({
+      tag_name: 'v2.6.6',
+      html_url: 'https://github.com/yuaotian/antigravity-proxy/releases/tag/v2.6.6',
+      assets: [
+        { name: 'antigravity-proxy-v2.6.6-ide-win-x64.zip', browser_download_url: 'https://example.invalid/x64.zip', size: 1111071 },
+        { name: 'SHA256SUMS.txt', browser_download_url: 'https://example.invalid/SHA256SUMS.txt', size: 664 },
+      ],
+    }, 'x64');
+    assert.equal(picked.version, '2.6.6');
+    assert.equal(picked.zipName, 'antigravity-proxy-v2.6.6-ide-win-x64.zip');
+    assert.equal(picked.sumsUrl, 'https://example.invalid/SHA256SUMS.txt');
+
+    // 3. Antigravity 2.0 config.json builder (SOCKS5 + auth + HTTP)
+    const cfgSocks = buildDllProxyConfig({
+      proxyUrl: 'http://alice:s3cr3t@127.0.0.1:7897',
+      protocol: 'socks5',
+      fakeIpEnabled: true,
+      version: '2.6.6',
+    });
+    assert.equal(cfgSocks.proxy.type, 'socks5');
+    assert.equal(cfgSocks.proxy.host, '127.0.0.1');
+    assert.equal(cfgSocks.proxy.port, 7897);
+    assert.equal(cfgSocks.proxy.username, 'alice');
+    assert.equal(cfgSocks.proxy.password, 's3cr3t');
+    assert.equal(cfgSocks.fake_ip.enabled, true);
+    assert.equal(cfgSocks.child_injection, true);
+    assert.equal(cfgSocks.child_injection_mode, 'filtered');
+    assert.ok(cfgSocks.target_processes.includes('language_server.exe'));
+    assert.ok(cfgSocks.target_processes.includes('Antigravity IDE.exe'));
+    assert.equal(cfgSocks.proxy_rules.udp_mode, 'auto');
+
+    const cfgHttp = buildDllProxyConfig({ proxyUrl: 'http://127.0.0.1:10809', protocol: 'http', fakeIpEnabled: false });
+    assert.equal(cfgHttp.proxy.type, 'http');
+    assert.equal(cfgHttp.proxy.port, 10809);
+    assert.equal(cfgHttp.fake_ip.enabled, false);
+    assert.equal(cfgHttp.proxy_rules.udp_mode, 'block');
+
+    // 4. ZIP SHA-256 + Windows PE ("MZ") validation
+    const fakePe = Buffer.concat([Buffer.from([0x4d, 0x5a, 0x90, 0x00]), Buffer.alloc(8192, 0x41)]);
+    const validZip = buildTestZip({ 'ide/version.dll': fakePe, 'ide/config.json': '{}' });
+    const validSha = createHash('sha256').update(validZip).digest('hex');
+    const extracted = extractVersionDllFromZipBuffer(validZip, validSha);
+    assert.equal(extracted.dllBuf.length, fakePe.length);
+    assert.equal(extracted.zipSha256, validSha);
+
+    assert.throws(() => extractVersionDllFromZipBuffer(validZip, '0'.repeat(64)), /SHA-256/);
+    const nonPeZip = buildTestZip({ 'ide/version.dll': Buffer.alloc(8192, 0x00) });
+    assert.throws(() => extractVersionDllFromZipBuffer(nonPeZip), /PE/);
+
+    // 5. Sandbox deploy -> inspect -> sync -> stale backup cleanup -> update wipe detect -> uninstall
+    const installDir = join(dir, 'FakeAntigravity');
+    const cfgDir = join(dir, 'Config');
+    mkdirSync(installDir, { recursive: true });
+    mkdirSync(cfgDir, { recursive: true });
+    writeFileSync(join(installDir, 'Antigravity.exe'), 'fake-exe');
+
+    const dep = deployDllFilesToDir({
+      targetDir: installDir,
+      dllBuf: extracted.dllBuf,
+      configObj: cfgSocks,
+      meta: { version: '2.6.6', arch: 'x64', dllSha256: extracted.dllSha256, zipSha256: validSha },
+    });
+    assert.equal(dep.ok, true);
+    assert.equal(existsSync(join(installDir, 'version.dll')), true);
+    assert.equal(existsSync(join(installDir, 'config.json')), true);
+
+    // Inspect when in sync
+    const st1 = inspectDllProxyStatus({
+      configDir: cfgDir,
+      extraDirs: [installDir],
+      settings: { noTunDllEnabled: true, noTunDllProtocol: 'socks5', noTunDllFakeIp: true },
+      effectiveProxyUrl: 'http://127.0.0.1:7897',
+      platform: 'win32',
+    });
+    assert.equal(st1.installed, true);
+    assert.equal(st1.installedVersion, '2.6.6');
+    assert.equal(st1.allInSync, true);
+    assert.equal(st1.wipedByUpdate, false);
+
+    // Sync to new port & HTTP protocol
+    const syncRes = syncDllProxyConfigs({
+      extraDirs: [installDir],
+      settings: { noTunDllProtocol: 'http', noTunDllFakeIp: false },
+      effectiveProxyUrl: 'http://127.0.0.1:10809',
+      platform: 'win32',
+    });
+    assert.equal(syncRes.updatedCount, 1);
+    const updatedCfg = JSON.parse(readFileSync(join(installDir, 'config.json'), 'utf8'));
+    assert.equal(updatedCfg.proxy.port, 10809);
+    assert.equal(updatedCfg.proxy.type, 'http');
+
+    // Stale backup cleanup
+    writeFileSync(join(installDir, 'version.dll.agy-old-123456'), 'stale');
+    assert.equal(cleanupStaleDllBackups(installDir), 1);
+
+    // Uninstall cleanly
+    const rmRes = removeDllFilesFromDir(installDir, { onlyIfManaged: true });
+    assert.equal(rmRes.ok, true);
+    assert.equal(rmRes.removed, true);
+    assert.equal(existsSync(join(installDir, 'version.dll')), false);
+    assert.equal(existsSync(join(installDir, 'config.json')), false);
+
+    // Detect update wipe when user opted in (noTunDllEnabled=true) but version.dll is gone
+    const stWiped = inspectDllProxyStatus({
+      configDir: cfgDir,
+      extraDirs: [installDir],
+      settings: { noTunDllEnabled: true },
+      effectiveProxyUrl: 'http://127.0.0.1:7897',
+      platform: 'win32',
+    });
+    assert.equal(stWiped.installed, false);
+    assert.equal(stWiped.wipedByUpdate, true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

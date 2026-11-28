@@ -8,7 +8,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Antigravity-2.0%2B-6366f1?style=flat-square" alt="Antigravity 2.0+" />
-    <img src="https://img.shields.io/badge/Version-1.7.0-10b981?style=flat-square" alt="Version 1.7.0" />
+    <img src="https://img.shields.io/badge/Version-1.7.1%20(Advanced)-f59e0b?style=flat-square" alt="Version 1.7.1 Advanced" />
     <img src="https://img.shields.io/badge/Dependencies-Zero-38bdf8?style=flat-square" alt="Zero Dependencies" />
     <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="MIT License" />
   </p>
@@ -40,6 +40,13 @@
    - Windows (PowerShell): `node "$env:USERPROFILE\.gemini\config\plugins\agy-beautify\sidecars\beautify_hub\setup_notun.mjs"`
    - macOS (Terminal): `node ~/.gemini/config/plugins/agy-beautify/sidecars/beautify_hub/setup_notun.mjs`
 4. **Clean Revert Anytime**: Click **Restore** in `AGY Beautify → Proxy` to remove the desktop launcher and restore backed-up shortcuts or user/session env vars (`HKCU\Environment` on Windows, `launchctl` on macOS).
+
+### Advanced Opt-In: Windows DLL Injection Mode (`v1.7.1` Pre-release Only)
+
+> **Non-Push Release Policy**: `v1.7.1` is published strictly as an opt-in **GitHub Pre-release** for advanced Windows users. Regular users on `v1.7.0` will **not** receive an update notification for `v1.7.1`.
+
+- **Zero Bundled Binaries**: AGY Beautify still ships zero `.dll` or `.exe` files. Only when an advanced Windows user expands **Advanced: Windows DLL Injection (Opt-In)** inside `AGY Beautify → Proxy` and clicks **Download & Deploy DLL Patch** does it fetch the official release from [`yuaotian/antigravity-proxy`](https://github.com/yuaotian/antigravity-proxy) (**BSD-2-Clause License**), verify **SHA-256** against `SHA256SUMS.txt` and PE headers, deploy `version.dll` + a synced `config.json` (SOCKS5/HTTP, FakeIP, Antigravity 2.0 `target_processes`), and cache the DLL offline for one-click repair after Antigravity updates.
+- **Risk Disclosure**: DLL sideloading and child-process hooking may trigger Windows Defender / antivirus false positives. Click **Uninstall DLL Patch** or **Restore** anytime for clean removal (safely handles locked loaded DLLs on Windows).
 
 ## Installation
 

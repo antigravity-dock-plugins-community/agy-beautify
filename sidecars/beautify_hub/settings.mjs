@@ -49,6 +49,9 @@ export const DEFAULT_SETTINGS = {
   noTunSyncShortcuts: true,
   noTunStartMenuShortcut: false,
   noTunSyncUserEnv: false,
+  noTunDllEnabled: false,
+  noTunDllProtocol: 'socks5', // 'socks5' | 'http'
+  noTunDllFakeIp: true,
   noTunShortcutBootstrapped: false,
   noTunNoticeDismissed: false,
   // Module 10: In-Pane Office Document Preview (Word / Excel / PowerPoint / CSV)
@@ -529,6 +532,9 @@ function sanitizeSettings(raw) {
     noTunSyncShortcuts: bool('noTunSyncShortcuts', DEFAULT_SETTINGS.noTunSyncShortcuts),
     noTunStartMenuShortcut: bool('noTunStartMenuShortcut', DEFAULT_SETTINGS.noTunStartMenuShortcut),
     noTunSyncUserEnv: bool('noTunSyncUserEnv', DEFAULT_SETTINGS.noTunSyncUserEnv),
+    noTunDllEnabled: bool('noTunDllEnabled', DEFAULT_SETTINGS.noTunDllEnabled),
+    noTunDllProtocol: oneOf(obj.noTunDllProtocol, ['socks5', 'http'], DEFAULT_SETTINGS.noTunDllProtocol),
+    noTunDllFakeIp: bool('noTunDllFakeIp', DEFAULT_SETTINGS.noTunDllFakeIp),
     noTunShortcutBootstrapped: bool('noTunShortcutBootstrapped', DEFAULT_SETTINGS.noTunShortcutBootstrapped),
     noTunNoticeDismissed: bool('noTunNoticeDismissed', DEFAULT_SETTINGS.noTunNoticeDismissed),
     officePreviewEnabled: bool('officePreviewEnabled', DEFAULT_SETTINGS.officePreviewEnabled),

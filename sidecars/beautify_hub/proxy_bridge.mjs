@@ -5,6 +5,12 @@ import { homedir, networkInterfaces } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
 import { promisify } from 'node:util';
+import {
+  inspectDllProxyStatus,
+  installOrUpdateDllProxy,
+  syncDllProxyConfigs,
+  uninstallDllProxy,
+} from './dll_proxy.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -1262,8 +1268,15 @@ export function createProxyBridge({ configDir = join(homedir(), '.gemini', 'conf
         : '';
     const startMenuShortcutExists = Boolean(startMenuShortcut && existsSync(startMenuShortcut));
     const antigravityExe = resolveAntigravityExecutable();
+    const dll = inspectDllProxyStatus({
+      configDir,
+      primaryExe: antigravityExe,
+      settings,
+      effectiveProxyUrl: effective.url,
+    });
 
-    const needsRestart = Boolean(settings.noTunEnabled) && !running.injected;
+    const needsRestart = (Boolean(settings.noTunEnabled) && !running.injected)
+      || Boolean(dll.installed && !dll.allInSync);
 
     cachedStatus = {
       platform: process.platform,
@@ -1280,6 +1293,7 @@ export function createProxyBridge({ configDir = join(homedir(), '.gemini', 'conf
       tun,
       running,
       userEnv,
+      dll,
       shortcutBackupExists,
       envBackupExists,
       desktopShortcut: desktopShortcutExists ? desktopShortcut : '',
@@ -1368,6 +1382,22 @@ export function createProxyBridge({ configDir = join(homedir(), '.gemini', 'conf
     }
 
     cachedAt = 0;
+    // Keep deployed Windows DLL config.json synchronized whenever user changes proxy URL/port
+    try {
+      const dllSnap = inspectDllProxyStatus({
+        configDir,
+        primaryExe: antigravityExe,
+        settings,
+        effectiveProxyUrl: effective.url,
+      });
+      if (dllSnap.installed && dllSnap.managedCount > 0) {
+        syncDllProxyConfigs({
+          primaryExe: antigravityExe,
+          settings,
+          effectiveProxyUrl: effective.url,
+        });
+      }
+    } catch {}
     const status = await getStatus({ force: true });
     const errors = [];
     if (shortcutRes && shortcutRes.ok === false && shortcutRes.error) errors.push(shortcutRes.error);
@@ -1504,6 +1534,46 @@ Start-Process -FilePath "wscript.exe" -ArgumentList ('"' + $env:AGY_VBS + '" --a
     };
   }
 
+  async function installDll(settings, { preferCache = false } = {}) {
+    const osProxy = await readOsSystemProxy();
+    const listening = await scanListeningProxies(osProxy);
+    const effective = await resolveEffectiveProxy(settings, osProxy, listening);
+    const antigravityExe = resolveAntigravityExecutable();
+    const res = await installOrUpdateDllProxy({
+      configDir,
+      primaryExe: antigravityExe,
+      settings,
+      effectiveProxyUrl: effective.url,
+      preferCache,
+    });
+    cachedAt = 0;
+    const status = await getStatus({ force: true });
+    return { ...res, status };
+  }
+
+  async function syncDllConfig(settings) {
+    const osProxy = await readOsSystemProxy();
+    const listening = await scanListeningProxies(osProxy);
+    const effective = await resolveEffectiveProxy(settings, osProxy, listening);
+    const antigravityExe = resolveAntigravityExecutable();
+    const res = syncDllProxyConfigs({
+      primaryExe: antigravityExe,
+      settings,
+      effectiveProxyUrl: effective.url,
+    });
+    cachedAt = 0;
+    const status = await getStatus({ force: true });
+    return { ...res, status };
+  }
+
+  async function uninstallDll({ onlyIfManaged = false } = {}) {
+    const antigravityExe = resolveAntigravityExecutable();
+    const res = uninstallDllProxy({ primaryExe: antigravityExe, onlyIfManaged });
+    cachedAt = 0;
+    const status = await getStatus({ force: true });
+    return { ...res, status };
+  }
+
   return {
     getStatus,
     getCachedStatus: () => cachedStatus,
@@ -1511,5 +1581,8 @@ Start-Process -FilePath "wscript.exe" -ArgumentList ('"' + $env:AGY_VBS + '" --a
     ensureDesktopShortcut,
     testConnectivity,
     restartIntoNoTun,
+    installDll,
+    syncDllConfig,
+    uninstallDll,
   };
 }

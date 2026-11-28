@@ -423,10 +423,44 @@ if (isMain) {
         noTunEnabled: false,
         noTunStartMenuShortcut: false,
         noTunSyncUserEnv: false,
+        noTunDllEnabled: false,
         noTunShortcutBootstrapped: true,
         noTunNoticeDismissed: true,
       });
+      const dllRes = await proxyBridge.uninstallDll({ onlyIfManaged: true });
       const res = await proxyBridge.applySettings(next);
+      sidecarRev++;
+      void injector.tick();
+      return { ...res, dllRes, settings: next };
+    }, 'POST');
+
+    app.api('/api/proxy/dll/install', async data => {
+      const patch = {};
+      if (data?.noTunDllProtocol === 'socks5' || data?.noTunDllProtocol === 'http') patch.noTunDllProtocol = data.noTunDllProtocol;
+      if (typeof data?.noTunDllFakeIp === 'boolean') patch.noTunDllFakeIp = data.noTunDllFakeIp;
+      const cur = Object.keys(patch).length ? settingsStore.update(patch) : settingsStore.read();
+      const res = await proxyBridge.installDll(cur, { preferCache: Boolean(data?.preferCache) });
+      const next = res.ok ? settingsStore.update({ noTunDllEnabled: true }) : cur;
+      const status = res.ok ? await proxyBridge.getStatus({ force: true }) : res.status;
+      sidecarRev++;
+      void injector.tick();
+      return { ...res, status, settings: next };
+    }, 'POST');
+
+    app.api('/api/proxy/dll/sync', async data => {
+      const patch = {};
+      if (data?.noTunDllProtocol === 'socks5' || data?.noTunDllProtocol === 'http') patch.noTunDllProtocol = data.noTunDllProtocol;
+      if (typeof data?.noTunDllFakeIp === 'boolean') patch.noTunDllFakeIp = data.noTunDllFakeIp;
+      const next = settingsStore.update(patch);
+      const res = await proxyBridge.syncDllConfig(next);
+      sidecarRev++;
+      void injector.tick();
+      return { ...res, settings: next };
+    }, 'POST');
+
+    app.api('/api/proxy/dll/uninstall', async () => {
+      const next = settingsStore.update({ noTunDllEnabled: false });
+      const res = await proxyBridge.uninstallDll({ onlyIfManaged: false });
       sidecarRev++;
       void injector.tick();
       return { ...res, settings: next };

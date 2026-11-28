@@ -440,7 +440,7 @@ export function createSidebarHtml() {
           <span>🌐 免 TUN 代理助手</span>
           <span id="noTunBadge" class="badge">检测中...</span>
         </h3>
-        <div class="sub-txt" id="noTunDesc">开启后仅需保留梯子的普通「系统代理」，无需开启 TUN 虚拟网卡即可正常使用 Antigravity（不改 app.asar，零 DLL 注入）。</div>
+        <div class="sub-txt" id="noTunDesc">开启后仅需保留梯子的普通「系统代理」，无需开启 TUN 虚拟网卡即可正常使用 Antigravity（默认采用零入侵环境变量启动器；Windows 进阶用户可按需展开底部 DLL 注入模式）。</div>
         <div id="noTunDesktopTip" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.34);font-size:11px;color:var(--agy-text-sub);line-height:1.55;">
           <div style="font-weight:700;color:var(--agy-text);margin-bottom:3px;">📌 桌面快捷方式使用提示</div>
           <div>1. 首次启用本插件会自动在桌面生成 <b>Antigravity (免 TUN)</b> 快捷方式（零修改原程序，不影响其他软件）。</div>
@@ -498,6 +498,38 @@ export function createSidebarHtml() {
           <button id="btnProxyRestore" type="button" class="btn">↩ 一键还原</button>
         </div>
         <div id="noTunMsg" class="sub-txt" style="margin-top:6px;"></div>
+
+        <details id="noTunDllDetails" class="advanced" style="margin-top:10px;">
+          <summary style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span>🧪 进阶：Windows DLL 强力注入（可选 · 仅进阶用户）</span>
+            <span id="dllStatusBadge" class="badge">未安装</span>
+          </summary>
+          <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.36);font-size:11px;color:var(--agy-text-sub);line-height:1.55;">
+            <div style="font-weight:700;color:var(--agy-text);margin-bottom:3px;">⚠ 进阶模式风险与来源说明（默认关闭）</div>
+            <div>1. <b>适用场景</b>：需双击原图标直接免 TUN、接管不读环境变量的 MCP / Go / Rust 子进程，或启用 <b>SOCKS5 + UDP/QUIC + FakeIP</b> 流量接管。普通用户保持上方默认模式即可。</div>
+            <div>2. <b>零内置二进制</b>：AGY Beautify 本体不打包任何 DLL；仅在你点击下方按钮时，从开源项目 <a href="https://github.com/yuaotian/antigravity-proxy" target="_blank" rel="noreferrer" style="color:#60a5fa;">yuaotian/antigravity-proxy</a>（BSD-2-Clause 协议）按需下载官方 Release 并进行 <b>SHA-256</b> 校验。</div>
+            <div>3. <b>注意事项</b>：会向 Antigravity 安装目录写入 <code>version.dll</code> 与 <code>config.json</code>，<b>可能触发 Defender / 火绒 / 360 误报</b>；Antigravity 更新后若补丁被清除可在此一键从本地缓存恢复，点「卸载」或「一键还原」即干净清理。</div>
+          </div>
+          <div id="dllMetaBox" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--agy-card-alt);border:1px solid var(--agy-border);font-size:11px;color:var(--agy-text-sub);line-height:1.6;white-space:pre-line;"></div>
+          <div class="sub-txt" style="margin:8px 0 5px;">DLL 转发协议（Clash / v2rayN 混合端口推荐 SOCKS5）</div>
+          <div id="segDllProto" class="seg" style="grid-template-columns:1fr 1fr;">
+            <button type="button" data-proto="socks5">🚀 SOCKS5（支持 UDP/QUIC）</button>
+            <button type="button" data-proto="http">🌐 HTTP CONNECT</button>
+          </div>
+          <div class="toggle-row" style="margin-top:6px;">
+            <div>
+              <div class="toggle-title">启用 FakeIP（防本地 DNS 污染）</div>
+              <div class="toggle-sub">写入 198.18.0.0/15 虚拟 IP 映射，防止直连 DNS 污染导致接口报错</div>
+            </div>
+            <input id="chkDllFakeIp" type="checkbox" checked />
+          </div>
+          <div class="row-actions" style="margin-top:8px;flex-wrap:wrap;">
+            <button id="btnDllInstall" type="button" class="btn primary">⬇ 下载并部署 DLL 补丁</button>
+            <button id="btnDllSync" type="button" class="btn" style="display:none;">⚙ 同步代理配置</button>
+            <button id="btnDllUninstall" type="button" class="btn" style="display:none;">🗑 卸载 DLL 补丁</button>
+          </div>
+          <div id="dllMsg" class="sub-txt" style="margin-top:6px;"></div>
+        </details>
       </div>
 
       <div class="card">

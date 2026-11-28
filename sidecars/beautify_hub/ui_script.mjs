@@ -378,6 +378,67 @@ function renderProxyStatus(px, s = {}) {
   if (restartBtn) {
     restartBtn.textContent = px.running?.injected ? '↻ 重新加载免 TUN 代理' : '⚡ 重启进入免 TUN 模式';
   }
+
+  // Optional Advanced Windows DLL Injection UI (Route B)
+  const dllWrap = document.getElementById('noTunDllDetails');
+  const dll = px.dll;
+  if (dllWrap) {
+    if (!dll || !dll.supported) {
+      dllWrap.style.display = 'none';
+    } else {
+      dllWrap.style.display = 'block';
+      const dBadge = document.getElementById('dllStatusBadge');
+      const dMeta = document.getElementById('dllMetaBox');
+      const dInstall = document.getElementById('btnDllInstall');
+      const dSync = document.getElementById('btnDllSync');
+      const dUninst = document.getElementById('btnDllUninstall');
+      const dFake = document.getElementById('chkDllFakeIp');
+      const curProto = (settings?.noTunDllProtocol || dll.protocol || 'socks5') === 'http' ? 'http' : 'socks5';
+      const curFake = settings?.noTunDllFakeIp !== undefined ? Boolean(settings.noTunDllFakeIp) : dll.fakeIpEnabled !== false;
+
+      if (dBadge) {
+        if (dll.wipedByUpdate) {
+          dBadge.textContent = '⚠ 更新已清补丁';
+          dBadge.className = 'badge warn';
+        } else if (dll.installed) {
+          dBadge.textContent = '✓ 已部署' + (dll.installedVersion ? ' v' + dll.installedVersion : '');
+          dBadge.className = 'badge ok';
+        } else {
+          dBadge.textContent = '未安装（可选）';
+          dBadge.className = 'badge';
+        }
+      }
+      for (const b of document.querySelectorAll('#segDllProto button')) {
+        b.classList.toggle('active', b.dataset.proto === curProto);
+      }
+      if (dFake) dFake.checked = curFake;
+
+      if (dMeta) {
+        const dLines = [];
+        dLines.push('目标目录：' + (dll.primaryDir || '未检测到 Antigravity.exe 安装目录') + (dll.targets?.length > 1 ? '（共 ' + dll.targets.length + ' 处）' : ''));
+        if (dll.wipedByUpdate) {
+          dLines.push('补丁状态：⚠ Antigravity 更新可能清除了 version.dll' + (dll.hasCache ? '（本地已缓存 v' + dll.cachedVersion + '，可一键恢复）' : ''));
+        } else if (dll.installed) {
+          const t0 = dll.targets?.find(t => t.dllPresent);
+          const pStr = t0?.configProxy ? (t0.configProxy.type + '://' + t0.configProxy.host + ':' + t0.configProxy.port) : '未配置';
+          dLines.push('补丁状态：✓ 已部署 version.dll' + (dll.installedVersion ? ' (v' + dll.installedVersion + ' · ' + dll.arch + ')' : ''));
+          dLines.push('当前配置：' + pStr + ' · FakeIP ' + (t0?.fakeIpEnabled ? '开' : '关') + (dll.allInSync ? ' · 已同步' : ' · ⚠ 与当前代理不一致，请点同步'));
+        } else {
+          dLines.push('补丁状态：未安装（按需从 yuaotian/antigravity-proxy 拉取官方 Release）');
+        }
+        if (dll.hasCache) dLines.push('本地离线缓存：v' + dll.cachedVersion + '（更新重装秒恢复）');
+        dMeta.textContent = dLines.join('\\n');
+      }
+
+      if (dInstall && !dInstall.dataset.busy) {
+        if (dll.wipedByUpdate && dll.hasCache) dInstall.textContent = '↻ 从本地缓存一键恢复 DLL';
+        else if (dll.installed) dInstall.textContent = '↻ 更新 / 重装 DLL 补丁';
+        else dInstall.textContent = '⬇ 下载并部署 DLL 补丁';
+      }
+      if (dSync) dSync.style.display = dll.installed ? 'inline-flex' : 'none';
+      if (dUninst) dUninst.style.display = dll.installed ? 'inline-flex' : 'none';
+    }
+  }
 }
 
 function renderWallpapers(data) {
@@ -796,13 +857,110 @@ document.getElementById('btnProxyRestart')?.addEventListener('click', async () =
 
 document.getElementById('btnProxyRestore')?.addEventListener('click', async () => {
   const msg = document.getElementById('noTunMsg');
-  if (msg) msg.textContent = '正在还原快捷方式与环境变量...';
+  if (msg) msg.textContent = '正在还原快捷方式、环境变量与可选 DLL 补丁...';
   const res = await post('/api/proxy/restore', {});
   if (res?.status) {
     if (latestData) latestData.proxy = res.status;
     renderProxyStatus(res.status, res.settings);
   }
-  if (msg) msg.textContent = res?.ok ? '✓ 已完全关闭免 TUN 模式并还原原有系统配置' : ('还原失败：' + (res?.error || '未知错误'));
+  const dllNote = res?.dllRes?.removedCount
+    ? (res.dllRes.deferredRestart ? '；已标记移除 DLL 补丁（重启 Antigravity 后彻底清理）' : '；已同步卸载 DLL 补丁')
+    : '';
+  if (msg) msg.textContent = res?.ok ? ('✓ 已完全关闭免 TUN 模式并还原原有系统配置' + dllNote) : ('还原失败：' + (res?.error || '未知错误'));
+});
+
+// Optional Advanced Windows DLL Injection actions (Route B)
+async function syncDllSettings(patch, doneText) {
+  const msg = document.getElementById('dllMsg');
+  if (msg) msg.textContent = '正在同步 DLL 代理配置...';
+  const res = await post('/api/proxy/dll/sync', patch);
+  if (res?.status) {
+    if (latestData) latestData.proxy = res.status;
+    renderProxyStatus(res.status, res.settings);
+  }
+  if (msg) {
+    msg.textContent = res?.ok
+      ? (doneText || (res.updatedCount ? '✓ 已同步 config.json，重启 Antigravity 生效' : '✓ 配置已保存（安装 DLL 后自动应用）'))
+      : ('同步失败：' + (res?.error || '未知错误'));
+  }
+}
+
+for (const b of document.querySelectorAll('#segDllProto button')) {
+  b.onclick = () => {
+    const proto = b.dataset.proto === 'http' ? 'http' : 'socks5';
+    void syncDllSettings({ noTunDllProtocol: proto }, '✓ 已切换 DLL 协议为 ' + proto.toUpperCase() + '（重启 Antigravity 生效）');
+  };
+}
+
+document.getElementById('chkDllFakeIp')?.addEventListener('change', ev => {
+  const on = ev.target.checked;
+  void syncDllSettings({ noTunDllFakeIp: on }, on ? '✓ 已开启 FakeIP（重启 Antigravity 生效）' : '✓ 已关闭 FakeIP（重启 Antigravity 生效）');
+});
+
+document.getElementById('btnDllInstall')?.addEventListener('click', async () => {
+  const btn = document.getElementById('btnDllInstall');
+  const msg = document.getElementById('dllMsg');
+  const preferCache = Boolean(latestData?.proxy?.dll?.wipedByUpdate && latestData?.proxy?.dll?.hasCache);
+  const activeProto = document.querySelector('#segDllProto button.active')?.dataset?.proto || 'socks5';
+  const fakeIp = Boolean(document.getElementById('chkDllFakeIp')?.checked);
+  if (btn) {
+    btn.disabled = true;
+    btn.dataset.busy = '1';
+    btn.textContent = preferCache ? '正在从缓存恢复...' : '正在下载并校验 SHA-256...';
+  }
+  if (msg) msg.textContent = preferCache ? '正在从本地缓存恢复 version.dll...' : '正在从 yuaotian/antigravity-proxy 拉取官方 Release 并校验 SHA-256...';
+  try {
+    const res = await post('/api/proxy/dll/install', {
+      preferCache,
+      noTunDllProtocol: activeProto,
+      noTunDllFakeIp: fakeIp,
+    });
+    if (res?.status) {
+      if (latestData) latestData.proxy = res.status;
+      renderProxyStatus(res.status, res.settings);
+    }
+    if (msg) {
+      if (res?.ok) {
+        const pStr = res.proxyConfig ? (res.proxyConfig.type + '://' + res.proxyConfig.host + ':' + res.proxyConfig.port) : '';
+        msg.textContent = '✓ 已部署 v' + (res.version || '') + ' (' + (res.fromCache ? '本地缓存' : (res.shaVerified ? 'SHA-256 已校验' : '已验证')) + ') → ' + pStr + '！重启 Antigravity 后即自动生效（无需专属快捷方式）。';
+      } else {
+        msg.textContent = '✗ 部署失败：' + (res?.error || '请检查本地代理是否开启或网络连通性');
+      }
+    }
+  } finally {
+    if (btn) {
+      delete btn.dataset.busy;
+      btn.disabled = false;
+      if (latestData?.proxy) renderProxyStatus(latestData.proxy, latestData.settings);
+    }
+  }
+});
+
+document.getElementById('btnDllSync')?.addEventListener('click', () => {
+  const activeProto = document.querySelector('#segDllProto button.active')?.dataset?.proto || 'socks5';
+  const fakeIp = Boolean(document.getElementById('chkDllFakeIp')?.checked);
+  void syncDllSettings({ noTunDllProtocol: activeProto, noTunDllFakeIp: fakeIp }, '✓ 已把最新代理地址与协议写入 config.json，重启 Antigravity 生效');
+});
+
+document.getElementById('btnDllUninstall')?.addEventListener('click', async () => {
+  const btn = document.getElementById('btnDllUninstall');
+  const msg = document.getElementById('dllMsg');
+  if (btn) btn.disabled = true;
+  if (msg) msg.textContent = '正在卸载 version.dll 与 config.json...';
+  try {
+    const res = await post('/api/proxy/dll/uninstall', {});
+    if (res?.status) {
+      if (latestData) latestData.proxy = res.status;
+      renderProxyStatus(res.status, res.settings);
+    }
+    if (msg) {
+      msg.textContent = res?.ok
+        ? (res.deferredRestart ? '✓ 已移除 config.json 并将占用中的 version.dll 移出加载路径，重启 Antigravity 后即彻底清理干净！' : '✓ 已彻底卸载 version.dll 与 config.json，恢复纯净安装目录。')
+        : ('✗ 卸载失败：' + (res?.error || '未知错误'));
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 });
 
 document.getElementById('hdrUpdBtn')?.addEventListener('click', () => {
