@@ -1,0 +1,20 @@
+{
+  "name": "haoan33.agy-beautify",
+  "version": "1.7.1",
+  "private": true,
+  "type": "module",
+  "description": "AGY Dock managed edition of AGY Beautify (originally by hongyanmo)",
+  "license": "MIT",
+  "homepage": "https://github.com/haoan33/agy-beautify",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/haoan33/agy-beautify.git"
+  },
+  "scripts": {
+    "start": "node agy-dock-entry.mjs --daemon",
+    "stop": "node agy-dock-entry.mjs --stop",
+    "status": "node agy-dock-entry.mjs --status",
+    "test": "node --test sidecars/beautify_hub/beautify.test.mjs test/agy-dock.test.mjs",
+    "package:agy-dock": "python scripts/package.py"
+  }
+}

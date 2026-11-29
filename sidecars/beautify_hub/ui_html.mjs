@@ -279,7 +279,6 @@ export function createSidebarHtml() {
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
-        <button id="hdrUpdBtn" type="button" class="badge ok" style="display:none;cursor:pointer;"></button>
         <div id="cdpBadge" class="badge">连接中...</div>
       </div>
     </div>
@@ -287,7 +286,7 @@ export function createSidebarHtml() {
     <div class="tabs">
       <button type="button" class="tab active" data-tab="wallpaper">外观壁纸</button>
       <button type="button" class="tab" data-tab="dashboard">用量仪表</button>
-      <button type="button" class="tab" data-tab="ui">代理功能</button>
+      <button type="button" class="tab" data-tab="ui">界面功能</button>
       <button type="button" class="tab" data-tab="reveal">右键定位</button>
     </div>
 
@@ -433,73 +432,8 @@ export function createSidebarHtml() {
       </div>
     </section>
 
-    <!-- Tab 3: No-TUN Proxy Bridge, Gemini Model Picker, Auto Chinese & Updates -->
+    <!-- Tab 3: Gemini Model Picker, Auto Chinese & Capsule -->
     <section id="tab-ui" class="panel">
-      <div class="card" id="noTunCard">
-        <h3>
-          <span>🌐 免 TUN 代理助手</span>
-          <span id="noTunBadge" class="badge">检测中...</span>
-        </h3>
-        <div class="sub-txt" id="noTunDesc">开启后仅需保留梯子的普通「系统代理」，无需开启 TUN 虚拟网卡即可正常使用 Antigravity（不改 app.asar，零 DLL 注入）。</div>
-        <div id="noTunDesktopTip" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.34);font-size:11px;color:var(--agy-text-sub);line-height:1.55;">
-          <div style="font-weight:700;color:var(--agy-text);margin-bottom:3px;">📌 桌面快捷方式使用提示</div>
-          <div>1. 首次启用本插件会自动在桌面生成 <b>Antigravity (免 TUN)</b> 快捷方式（零修改原程序，不影响其他软件）。</div>
-          <div>2. <b>日常用法</b>：梯子仅开普通「系统代理」并关闭 TUN 模式，双击桌面 <b>Antigravity (免 TUN)</b> 图标（或点下方重启按钮）即可畅连。</div>
-          <div>3. 点击「↩ 一键还原」会自动删除该桌面快捷方式并恢复原快捷方式与环境变量。</div>
-        </div>
-        <div id="noTunMetaBox" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--agy-card-alt);border:1px solid var(--agy-border);font-size:11px;color:var(--agy-text-sub);line-height:1.6;"></div>
-
-        <div class="toggle-row" style="margin-top:6px;">
-          <div>
-            <div class="toggle-title">启用免 TUN 代理模式</div>
-            <div class="toggle-sub">启动 Antigravity 时自动为底层 language_server 注入代理环境变量与 NO_PROXY</div>
-          </div>
-          <input id="chkNoTunEnabled" type="checkbox" />
-        </div>
-
-        <div class="sub-txt" style="margin:6px 0 5px;">代理地址来源</div>
-        <div id="segNoTunSource" class="seg" style="grid-template-columns:1fr 1fr;">
-          <button type="button" data-src="auto">⚡ 自动跟随系统代理</button>
-          <button type="button" data-src="manual">✏ 手动指定端口</button>
-        </div>
-
-        <div id="noTunManualRow" class="row-actions" style="margin-top:8px;">
-          <input id="inpNoTunUrl" type="text" placeholder="如 http://127.0.0.1:7897（留空自动探测）" />
-          <button id="btnProxyApply" type="button" class="btn primary">保存应用</button>
-        </div>
-        <div id="proxyPortChips" class="filter-pills" style="margin:7px 0 4px;"></div>
-
-        <div class="toggle-row" style="margin-top:4px;">
-          <div>
-            <div class="toggle-title" id="noTunShortcutTitle">模式一：专属免 TUN 启动器 & 快捷方式接管（推荐）</div>
-            <div class="toggle-sub" id="noTunShortcutSub">仅对 Antigravity 生效，零污染电脑其他软件；自动备份原快捷方式，关闭即还原</div>
-          </div>
-          <input id="chkNoTunShortcuts" type="checkbox" />
-        </div>
-        <div class="toggle-row" id="noTunStartMenuRow">
-          <div>
-            <div class="toggle-title" id="noTunStartMenuTitle">同时往「开始菜单」发一份快捷方式</div>
-            <div class="toggle-sub" id="noTunStartMenuSub">在开始菜单程序目录同步生成「Antigravity (免 TUN).lnk」，支持 Win 键搜索直达与固定到开始屏幕</div>
-          </div>
-          <input id="chkNoTunStartMenu" type="checkbox" />
-        </div>
-        <div class="toggle-row">
-          <div>
-            <div class="toggle-title" id="noTunUserEnvTitle">模式二：同步到 Windows 用户级环境变量</div>
-            <div class="toggle-sub" id="noTunUserEnvSub">写入 HTTP_PROXY / HTTPS_PROXY / NO_PROXY，让任务栏固定图标与命令行 agy 也直接免 TUN</div>
-          </div>
-          <input id="chkNoTunUserEnv" type="checkbox" />
-        </div>
-
-        <div class="row-actions" style="margin-top:9px;flex-wrap:wrap;">
-          <button id="btnProxyTest" type="button" class="btn">🔍 测试代理连通性</button>
-          <button id="btnProxyDesktop" type="button" class="btn">🖥 生成桌面图标</button>
-          <button id="btnProxyRestart" type="button" class="btn primary">⚡ 重启进入免 TUN 模式</button>
-          <button id="btnProxyRestore" type="button" class="btn">↩ 一键还原</button>
-        </div>
-        <div id="noTunMsg" class="sub-txt" style="margin-top:6px;"></div>
-      </div>
-
       <div class="card">
         <h3>Gemini 星尘模型选择器</h3>
         <div class="toggle-row">
@@ -558,27 +492,6 @@ export function createSidebarHtml() {
           <button type="button" data-cap="auto">智能避让</button>
           <button type="button" data-cap="compact">极简图标</button>
           <button type="button" data-cap="full">完整数据</button>
-        </div>
-      </div>
-
-      <div class="card" id="updateCard">
-        <h3>
-          <span>版本与在线更新</span>
-          <span id="updCurrentVer" class="muted"></span>
-        </h3>
-        <div id="updStatusText" class="sub-txt">从 GitHub Releases 自动检查最新安装包，支持一键无损覆盖并热重载（保留全部个人设置与壁纸）。</div>
-        <div id="updNotesBox" style="display:none;margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--agy-card-alt);border:1px solid var(--agy-border);font-size:11px;color:var(--agy-text-sub);max-height:130px;overflow-y:auto;white-space:pre-wrap;line-height:1.45;"></div>
-        <div class="row-actions" style="margin-top:9px;flex-wrap:wrap;">
-          <button id="btnCheckUpdate" type="button" class="btn">检查更新</button>
-          <button id="btnInstallUpdate" type="button" class="btn primary" style="display:none;">⚡ 一键更新并重载</button>
-          <a id="lnkReleasePage" class="btn" href="https://github.com/hongyanmo/agy-beautify/releases" target="_blank" rel="noreferrer">GitHub Releases</a>
-        </div>
-        <div class="toggle-row" style="margin-top:8px;border-top:1px solid var(--agy-border);padding-top:8px;">
-          <div>
-            <div class="toggle-title">启动时自动检查 GitHub 新版本</div>
-            <div class="toggle-sub">发现 Release 新版时在底栏浮窗与监控台顶部轻提示</div>
-          </div>
-          <input type="checkbox" data-setting="autoCheckUpdate" />
         </div>
       </div>
     </section>

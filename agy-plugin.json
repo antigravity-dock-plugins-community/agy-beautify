@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "haoan33.agy-beautify",
+  "name": "AGY Beautify",
+  "version": "1.7.1",
+  "author": "hongyanmo (AGY Dock 适配: HaoAn)",
+  "description": "Google Antigravity 2.0 液态玻璃主题、原生标题栏同步、壁纸工作室、自动压缩上下文、全屏 Token/美元监控台、星尘模型滑条、界面汉化、右键文件定位与侧边栏 Office 实时预览套件。",
+  "homepage": "https://github.com/haoan33/agy-beautify",
+  "type": "node-cdp",
+  "command": "node",
+  "launchArgs": [
+    "plugins\\haoan33.agy-beautify\\agy-dock-entry.mjs",
+    "--daemon",
+    "--cdp-port",
+    "{CDP_PORT}"
+  ],
+  "attachArgs": [
+    "plugins\\haoan33.agy-beautify\\agy-dock-entry.mjs",
+    "--daemon",
+    "--cdp-port",
+    "{CDP_PORT}"
+  ],
+  "stopArgs": [
+    "plugins\\haoan33.agy-beautify\\agy-dock-entry.mjs",
+    "--stop"
+  ],
+  "healthUrl": "http://127.0.0.1:12412/health",
+  "processMatch": "haoan33.agy-beautify\\agy-dock-entry.mjs",
+  "enabled": true,
+  "autoAttach": true,
+  "hasSettings": true,
+  "settingsEntry": "settings.html"
+}

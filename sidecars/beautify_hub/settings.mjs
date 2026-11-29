@@ -1,7 +1,9 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const PLUGIN_ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 export const DEFAULT_SETTINGS = {
   // Module 1: Gemini-style model & effort picker
@@ -39,18 +41,6 @@ export const DEFAULT_SETTINGS = {
   wallpaperPosition: 'center', // 'center' | 'top' | 'bottom'
   wallpaperBrightness: 0.96,
   wallpaperSaturation: 1.12,
-  // Module 8: Built-in GitHub Release Auto-Updater
-  autoCheckUpdate: true,
-  // Module 9: No-TUN Proxy Bridge (Antigravity-scoped proxy injection without TUN mode)
-  noTunEnabled: false,
-  noTunSource: 'auto', // 'auto' | 'manual'
-  noTunProxyUrl: '',
-  noTunNoProxy: 'localhost,127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,.local',
-  noTunSyncShortcuts: true,
-  noTunStartMenuShortcut: false,
-  noTunSyncUserEnv: false,
-  noTunShortcutBootstrapped: false,
-  noTunNoticeDismissed: false,
   // Module 10: In-Pane Office Document Preview (Word / Excel / PowerPoint / CSV)
   officePreviewEnabled: true,
   // History
@@ -157,7 +147,7 @@ export function getConfigDir() {
 }
 
 export function getSettingsFilePath() {
-  return join(getConfigDir(), 'settings.json');
+  return join(PLUGIN_ROOT_DIR, 'settings.json');
 }
 
 export function getCustomWallpapersDir() {
@@ -519,18 +509,6 @@ function sanitizeSettings(raw) {
     wallpaperPosition: oneOf(obj.wallpaperPosition, ['center', 'top', 'bottom'], DEFAULT_SETTINGS.wallpaperPosition),
     wallpaperBrightness: clamp(obj.wallpaperBrightness, 0.5, 1.35, DEFAULT_SETTINGS.wallpaperBrightness),
     wallpaperSaturation: clamp(obj.wallpaperSaturation, 0.6, 1.6, DEFAULT_SETTINGS.wallpaperSaturation),
-    autoCheckUpdate: bool('autoCheckUpdate', DEFAULT_SETTINGS.autoCheckUpdate),
-    noTunEnabled: bool('noTunEnabled', DEFAULT_SETTINGS.noTunEnabled),
-    noTunSource: oneOf(obj.noTunSource, ['auto', 'manual'], DEFAULT_SETTINGS.noTunSource),
-    noTunProxyUrl: typeof obj.noTunProxyUrl === 'string' ? obj.noTunProxyUrl.trim().slice(0, 180) : DEFAULT_SETTINGS.noTunProxyUrl,
-    noTunNoProxy: typeof obj.noTunNoProxy === 'string' && obj.noTunNoProxy.trim()
-      ? obj.noTunNoProxy.trim().slice(0, 400)
-      : DEFAULT_SETTINGS.noTunNoProxy,
-    noTunSyncShortcuts: bool('noTunSyncShortcuts', DEFAULT_SETTINGS.noTunSyncShortcuts),
-    noTunStartMenuShortcut: bool('noTunStartMenuShortcut', DEFAULT_SETTINGS.noTunStartMenuShortcut),
-    noTunSyncUserEnv: bool('noTunSyncUserEnv', DEFAULT_SETTINGS.noTunSyncUserEnv),
-    noTunShortcutBootstrapped: bool('noTunShortcutBootstrapped', DEFAULT_SETTINGS.noTunShortcutBootstrapped),
-    noTunNoticeDismissed: bool('noTunNoticeDismissed', DEFAULT_SETTINGS.noTunNoticeDismissed),
     officePreviewEnabled: bool('officePreviewEnabled', DEFAULT_SETTINGS.officePreviewEnabled),
     recentReveals: history,
   };
@@ -538,19 +516,32 @@ function sanitizeSettings(raw) {
 
 export function createSettingsStore(filePath = getSettingsFilePath()) {
   let cached = null;
+  let cachedMtimeMs = -1;
+  const isDefaultStore = filePath === getSettingsFilePath();
+  const legacyPath = join(getConfigDir(), 'settings.json');
   const read = () => {
-    if (cached) return cached;
     try {
-      cached = sanitizeSettings(JSON.parse(readFileSync(filePath, 'utf8')));
+      let targetPath = filePath;
+      if (!existsSync(targetPath) && isDefaultStore && existsSync(legacyPath)) {
+        targetPath = legacyPath;
+      }
+      const st = statSync(targetPath);
+      if (cached && st.mtimeMs === cachedMtimeMs) return cached;
+      cached = sanitizeSettings(JSON.parse(readFileSync(targetPath, 'utf8').replace(/^\uFEFF/, '')));
+      cachedMtimeMs = targetPath === filePath ? st.mtimeMs : -1;
+      return cached;
     } catch {
-      cached = sanitizeSettings(DEFAULT_SETTINGS);
+      if (!cached) cached = sanitizeSettings(DEFAULT_SETTINGS);
+      return cached;
     }
-    return cached;
   };
   const write = next => {
     cached = sanitizeSettings(next);
     mkdirSync(dirname(filePath), { recursive: true });
-    writeFileSync(filePath, JSON.stringify(cached, null, 2) + '\n', 'utf8');
+    const tmp = `${filePath}.tmp.${process.pid}`;
+    writeFileSync(tmp, JSON.stringify(cached, null, 2) + '\n', 'utf8');
+    renameSync(tmp, filePath);
+    try { cachedMtimeMs = statSync(filePath).mtimeMs; } catch { cachedMtimeMs = Date.now(); }
     return cached;
   };
   const update = patch => write({ ...read(), ...(patch && typeof patch === 'object' ? patch : {}) });

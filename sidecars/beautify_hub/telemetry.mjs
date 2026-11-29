@@ -1,8 +1,52 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { loopbackFetch } from './loopback_fetch.mjs';
+
+function isPidAlive(pid) {
+  const n = Number(pid);
+  if (!Number.isInteger(n) || n <= 0) return false;
+  try {
+    process.kill(n, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function discoverLiveHubEndpoints(productRoots = []) {
+  const candidates = [];
+  for (const root of productRoots) {
+    const daemonDir = join(root, 'daemon');
+    let files;
+    try { files = readdirSync(daemonDir); } catch { continue; }
+    for (const name of files) {
+      if (!/^hub_\d+\.json$/i.test(name)) continue;
+      const fullPath = join(daemonDir, name);
+      try {
+        const st = statSync(fullPath);
+        const hub = JSON.parse(readFileSync(fullPath, 'utf8'));
+        const httpPort = Number(hub?.httpPort);
+        const httpsPort = Number(hub?.httpsPort);
+        const csrfToken = String(hub?.csrfToken || '').trim();
+        if (!Number.isInteger(httpPort) || httpPort < 1 || httpPort > 65535) continue;
+        if (!Number.isInteger(httpsPort) || httpsPort < 1 || httpsPort > 65535) continue;
+        if (!csrfToken) continue;
+        if (hub?.pid && !isPidAlive(hub.pid)) continue;
+        candidates.push({
+          pid: Number(hub.pid) || 0,
+          httpPort,
+          httpsPort,
+          csrfToken,
+          mtimeMs: st.mtimeMs,
+        });
+      } catch {}
+    }
+  }
+  candidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  return candidates;
+}
 
 function readVarint(buf, offset) {
   let val = 0n;
@@ -966,27 +1010,53 @@ export function createTelemetryEngine({ conversationDirs = getConversationDirs()
     };
   };
 
-  const fetchQuota = async () => {
+  let cachedHub = null;
+
+  const fetchQuota = async ({ preferredHttpsPort = 0, productRoots = [] } = {}) => {
     const now = Date.now();
     if (now - quotaCache.fetchedAt < 12_000 && quotaCache.groups.length) return quotaCache.groups;
-    const addr = process.env.ANTIGRAVITY_LS_ADDRESS;
-    const csrf = process.env.ANTIGRAVITY_CSRF_TOKEN;
-    if (!addr || !csrf) return quotaCache.groups;
-    try {
-      const res = await loopbackFetch(`http://${addr}/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-codeium-csrf-token': csrf },
-        body: '{}',
-        signal: AbortSignal.timeout(3000),
-      });
-      if (!res.ok) return quotaCache.groups;
-      const data = await res.json();
-      const groups = parseQuotaGroups(data);
-      quotaCache = { groups, fetchedAt: now };
-      return groups;
-    } catch {
-      return quotaCache.groups;
+
+    const endpoints = [];
+    const envAddr = process.env.ANTIGRAVITY_LS_ADDRESS;
+    const envCsrf = process.env.ANTIGRAVITY_CSRF_TOKEN;
+    if (envAddr && envCsrf) {
+      endpoints.push({ addr: envAddr, csrf: envCsrf, httpsPort: 0 });
     }
+    if (cachedHub && (!preferredHttpsPort || cachedHub.httpsPort === preferredHttpsPort)) {
+      endpoints.push({ addr: `127.0.0.1:${cachedHub.httpPort}`, csrf: cachedHub.csrfToken, httpsPort: cachedHub.httpsPort, rawHub: cachedHub });
+    }
+    const roots = productRoots.length
+      ? productRoots
+      : [...new Set(conversationDirs.map(d => dirname(d)))];
+    const hubs = discoverLiveHubEndpoints(roots);
+    if (preferredHttpsPort) {
+      hubs.sort((a, b) => (b.httpsPort === preferredHttpsPort ? 1 : 0) - (a.httpsPort === preferredHttpsPort ? 1 : 0) || b.mtimeMs - a.mtimeMs);
+    }
+    for (const h of hubs) {
+      const addr = `127.0.0.1:${h.httpPort}`;
+      if (!endpoints.some(e => e.addr === addr && e.csrf === h.csrfToken)) {
+        endpoints.push({ addr, csrf: h.csrfToken, httpsPort: h.httpsPort, rawHub: h });
+      }
+    }
+
+    for (const ep of endpoints) {
+      try {
+        const res = await loopbackFetch(`http://${ep.addr}/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-codeium-csrf-token': ep.csrf },
+          body: '{}',
+          signal: AbortSignal.timeout(3000),
+        });
+        if (!res.ok) continue;
+        const data = await res.json();
+        const groups = parseQuotaGroups(data);
+        if (ep.rawHub) cachedHub = ep.rawHub;
+        quotaCache = { groups, fetchedAt: now };
+        return groups;
+      } catch {}
+    }
+    cachedHub = null;
+    return quotaCache.groups;
   };
 
   return { getConversationMetrics, getUsageDashboard, fetchQuota };

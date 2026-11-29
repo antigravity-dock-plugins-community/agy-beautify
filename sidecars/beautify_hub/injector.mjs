@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { ZH_EXACT, ZH_PATTERNS } from './i18n_dict.mjs';
 import { loopbackFetch } from './loopback_fetch.mjs';
+import { discoverLiveHubEndpoints } from './telemetry.mjs';
 
 const INSTANCE_TS = Date.now();
 const INTERVAL_MS = 1500;
@@ -242,132 +243,6 @@ function pageInstallBeautifyRuntime(owner, hash, bindingName, zhExact, zhPattern
     toastTimer = setTimeout(() => {
       if (toastHost?.shadowRoot) toastHost.shadowRoot.innerHTML = '';
     }, String(msg).length > 26 ? 4200 : 2600);
-  };
-
-  // ---------------- First-Run No-TUN Desktop Shortcut Onboarding Banner ----------------
-  let noTunNoticeHost = null;
-  let noTunNoticeSig = '';
-  const syncNoTunNoticeBanner = () => {
-    const px = telemetry?.proxy;
-    const shouldShow = !disposed
-      && (px?.platform === 'win32' || px?.platform === 'darwin')
-      && Boolean(px?.desktopShortcut)
-      && !px?.running?.injected
-      && !settings.noTunNoticeDismissed;
-    if (!shouldShow) {
-      noTunNoticeHost?.remove();
-      noTunNoticeHost = null;
-      noTunNoticeSig = '';
-      return;
-    }
-    const dark = isDarkTheme();
-    const pxUrl = px.effectiveProxy?.url || '系统代理';
-    const isMac = px.platform === 'darwin';
-    const smChecked = Boolean(px.startMenuShortcutEnabled ?? settings.noTunStartMenuShortcut);
-    const sig = `${dark}:${pxUrl}:${px.tun?.active ? 1 : 0}:${smChecked ? 1 : 0}:${px.startMenuShortcut ? 1 : 0}`;
-    if (noTunNoticeHost?.isConnected && sig === noTunNoticeSig) return;
-    noTunNoticeSig = sig;
-    if (!noTunNoticeHost || !noTunNoticeHost.isConnected) {
-      noTunNoticeHost = document.createElement('div');
-      noTunNoticeHost.id = 'agy-beautify-notun-notice';
-      noTunNoticeHost.style.cssText = 'position:fixed;right:18px;bottom:64px;z-index:2147483645;pointer-events:none;';
-      noTunNoticeHost.attachShadow({ mode: 'open' });
-      document.documentElement.appendChild(noTunNoticeHost);
-    }
-    const shadow = noTunNoticeHost.shadowRoot;
-    shadow.innerHTML = `
-      <style>
-        * { box-sizing: border-box; }
-        @keyframes agySlideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        .card {
-          width: 334px; pointer-events: auto; border-radius: 16px; padding: 11px 13px;
-          font-family: system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
-          color: ${dark ? '#f1f5f9' : '#0f172a'};
-          background: ${dark ? 'linear-gradient(145deg, rgba(22,30,52,0.92), rgba(14,20,36,0.88))' : 'linear-gradient(145deg, rgba(255,255,255,0.94), rgba(242,247,255,0.9))'};
-          border: 1px solid ${dark ? 'rgba(56,189,248,0.38)' : 'rgba(37,99,235,0.28)'};
-          box-shadow: ${dark ? '0 18px 44px rgba(0,0,0,0.52), inset 0 1px 0 rgba(255,255,255,0.16)' : '0 14px 36px rgba(15,23,42,0.16), inset 0 1px 0 rgba(255,255,255,0.95)'};
-          backdrop-filter: blur(22px) saturate(185%);
-          animation: agySlideUp 180ms cubic-bezier(.16,1,.3,1);
-        }
-        .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-        .title { font-size: 12px; font-weight: 700; line-height: 1.35; }
-        .x {
-          border: 0; background: transparent; color: ${dark ? '#94a3b8' : '#64748b'};
-          cursor: pointer; font-size: 14px; line-height: 1; padding: 0 2px;
-        }
-        .x:hover { color: ${dark ? '#f8fafc' : '#0f172a'}; }
-        .desc { font-size: 11px; line-height: 1.5; color: ${dark ? '#cbd5e1' : '#334155'}; margin-top: 5px; }
-        .desc b { color: ${dark ? '#7dd3fc' : '#1d4ed8'}; }
-        .sm-opt {
-          display: flex; align-items: center; gap: 6px; margin-top: 7px; padding: 5px 8px; border-radius: 8px;
-          background: ${dark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.04)'};
-          border: 1px solid ${dark ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.09)'};
-          font-size: 11px; color: ${dark ? '#e2e8f0' : '#334155'}; cursor: pointer; user-select: none;
-        }
-        .sm-opt input { margin: 0; accent-color: #3b82f6; cursor: pointer; }
-        .acts { display: flex; align-items: center; gap: 6px; margin-top: 9px; }
-        .btn {
-          border: 1px solid ${dark ? 'rgba(255,255,255,0.15)' : 'rgba(15,23,42,0.12)'};
-          background: ${dark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)'};
-          color: ${dark ? '#e2e8f0' : '#334155'};
-          border-radius: 9px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
-        }
-        .btn.pri {
-          border-color: transparent; color: #ffffff;
-          background: linear-gradient(135deg, #2563eb, #7c3aed);
-          box-shadow: 0 2px 10px rgba(79,70,229,0.3);
-        }
-        .btn:hover { filter: brightness(1.08); }
-      </style>
-      <div class="card">
-        <div class="top">
-          <div class="title">🌐 已在桌面生成「Antigravity (免 TUN)」</div>
-          <button type="button" class="x" id="ntClose" title="不再提示">✕</button>
-        </div>
-        <div class="desc">
-          以后无需开启梯子的 TUN 模式：保留普通<b>系统代理</b>（已检测到 ${escHtml(pxUrl)}），双击桌面 <b>Antigravity (免 TUN)</b> 图标启动即可畅连，零修改原程序。
-        </div>
-        <label class="sm-opt">
-          <input type="checkbox" id="ntStartMenu" ${smChecked ? 'checked' : ''} />
-          <span>${isMac ? '同时在 ~/Applications 也放一份（方便 Spotlight 搜索）' : '同时往「开始菜单」也发一份快捷方式'}</span>
-        </label>
-        <div class="acts">
-          <button type="button" class="btn pri" id="ntRestart">⚡ 立即免 TUN 重启</button>
-          <button type="button" class="btn" id="ntOk">我知道了</button>
-        </div>
-      </div>
-    `;
-    const dismiss = () => {
-      const rev = ++localRev;
-      settings = { ...settings, noTunNoticeDismissed: true };
-      noTunNoticeHost?.remove();
-      noTunNoticeHost = null;
-      noTunNoticeSig = '';
-      invokeSidecar({ action: 'proxyDismissNotice', clientRev: rev });
-    };
-    shadow.getElementById('ntClose').onclick = dismiss;
-    shadow.getElementById('ntOk').onclick = dismiss;
-    const smChk = shadow.getElementById('ntStartMenu');
-    if (smChk) {
-      smChk.onchange = () => {
-        const on = smChk.checked;
-        settings = { ...settings, noTunStartMenuShortcut: on };
-        invokeSidecar({ action: 'proxyToggleStartMenu', enabled: on });
-      };
-    }
-    const rsBtn = shadow.getElementById('ntRestart');
-    let armed = false;
-    rsBtn.onclick = () => {
-      if (!armed) {
-        armed = true;
-        rsBtn.textContent = '确认重启进入免 TUN？';
-        showToast('再次点击按钮将重启 Antigravity 进入免 TUN 模式');
-        return;
-      }
-      rsBtn.textContent = '正在重启...';
-      rsBtn.disabled = true;
-      invokeSidecar({ action: 'proxyRestart' });
-    };
   };
 
   // ---------------- Module 5: Humanized Theme + Liquid Glass + Wallpaper Engine ----------------
@@ -2264,24 +2139,9 @@ function pageInstallBeautifyRuntime(owner, hash, bindingName, zhExact, zhPattern
 
     const hdr = document.createElement('div');
     hdr.className = 'hdr';
-    const upd = telemetry?.update;
     const brandWrap = document.createElement('div');
     brandWrap.className = 'brand';
     brandWrap.innerHTML = `<span class="spark">✦</span><span>AGY Beautify</span>`;
-    if (upd?.hasUpdate && upd.latestVersion) {
-      const upBtn = document.createElement('button');
-      upBtn.type = 'button';
-      upBtn.className = 'upd-pill';
-      upBtn.textContent = upd.status === 'updating' ? '更新中...' : `⬆ v${upd.latestVersion}`;
-      upBtn.title = `发现新版本 v${upd.latestVersion}（当前 v${upd.currentVersion || ''}），点击一键下载更新并自动重载`;
-      upBtn.onclick = () => {
-        if (upd.status === 'updating') return;
-        upBtn.textContent = '更新中...';
-        showToast(`正在从 GitHub 下载并安装 v${upd.latestVersion}...`);
-        invokeSidecar({ action: 'installUpdate' });
-      };
-      brandWrap.appendChild(upBtn);
-    }
     hdr.appendChild(brandWrap);
     const tabs = document.createElement('div');
     tabs.className = 'tabs';
@@ -2661,123 +2521,6 @@ function pageInstallBeautifyRuntime(owner, hash, bindingName, zhExact, zhPattern
           box.appendChild(gBox);
         }
       }
-      // Compact No-TUN Proxy Bridge card inside Quick Studio Usage tab
-      const px = telemetry?.proxy;
-      if (px) {
-        const pxBox = document.createElement('div');
-        pxBox.style.cssText = 'margin-top:8px;padding:8px 10px;border-radius:11px;background:' + (dark ? 'rgba(255,255,255,0.045)' : 'rgba(15,23,42,0.038)') + ';border:1px solid ' + (dark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.08)') + ';';
-        const pxRunning = Boolean(px.running?.injected);
-        const pxEnabled = Boolean(px.enabled);
-        const pxUrl = px.running?.proxyUrl || px.effectiveProxy?.url || '未检测到代理';
-        const stBadgeColor = pxRunning ? (dark ? '#6ee7b7' : '#047857') : pxEnabled ? (dark ? '#fcd34d' : '#b45309') : (dark ? '#94a3b8' : '#64748b');
-        const stBadgeTxt = pxRunning ? '✓ 已免 TUN' : pxEnabled ? '待重启生效' : '未启用';
-        const supportsDesk = px.platform === 'win32' || px.platform === 'darwin';
-        const deskName = px.desktopShortcutName || 'Antigravity (免 TUN)';
-        pxBox.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
-          <span style="font-size:11px;font-weight:700;">🌐 免 TUN 代理</span>
-          <span style="font-size:10px;font-weight:600;color:${stBadgeColor};">${escHtml(stBadgeTxt)}</span>
-        </div>
-        <div class="muted" style="font-size:10px;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(pxUrl)}${px.tun?.active ? (pxRunning ? ' · 可关 TUN' : ' · 当前 TUN 开启') : ' · TUN 已关'}</div>
-        ${px.desktopShortcut
-          ? `<div class="muted" style="font-size:10px;margin-bottom:6px;line-height:1.4;">${pxRunning ? `✓ 桌面「${escHtml(deskName)}」已就绪，以后直接双击打开即可` : `📌 桌面已生成「${escHtml(deskName)}」，关 TUN 后双击启动或点重启`}</div>`
-          : (supportsDesk ? `<div class="muted" style="font-size:10px;margin-bottom:6px;line-height:1.4;">可生成桌面「${escHtml(deskName)}」，关闭 TUN 后双击即用</div>` : '')}`;
-        const pxActs = document.createElement('div');
-        pxActs.style.cssText = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap;';
-        const btnTog = document.createElement('button');
-        btnTog.type = 'button';
-        btnTog.className = 'auto-switch' + (pxEnabled ? ' on' : '');
-        btnTog.textContent = pxEnabled ? '已开启' : '开启免 TUN';
-        btnTog.onclick = () => {
-          btnTog.textContent = '应用中...';
-          invokeSidecar({ action: 'proxyToggle', enabled: !pxEnabled });
-        };
-        const btnTest = document.createElement('button');
-        btnTest.type = 'button';
-        btnTest.className = 'mini-btn';
-        btnTest.textContent = '测速';
-        btnTest.onclick = () => {
-          btnTest.textContent = '测速中...';
-          invokeSidecar({ action: 'proxyTest' });
-        };
-        pxActs.append(btnTog, btnTest);
-        if (supportsDesk && !px.desktopShortcut) {
-          const btnDesk = document.createElement('button');
-          btnDesk.type = 'button';
-          btnDesk.className = 'mini-btn';
-          btnDesk.textContent = '生成桌面图标';
-          btnDesk.onclick = () => {
-            btnDesk.textContent = '生成中...';
-            invokeSidecar({ action: 'proxyEnsureDesktop' });
-          };
-          pxActs.appendChild(btnDesk);
-        }
-        if (supportsDesk) {
-          const smOn = Boolean(px.startMenuShortcutEnabled ?? settings.noTunStartMenuShortcut);
-          const smLbl = px.platform === 'darwin' ? '应用程序' : '开始菜单';
-          const btnSm = document.createElement('button');
-          btnSm.type = 'button';
-          btnSm.className = 'auto-switch' + (smOn ? ' on' : '');
-          btnSm.title = smOn ? `点击从${smLbl}移除免 TUN 快捷方式` : `同时往${smLbl}发一份免 TUN 快捷方式`;
-          btnSm.textContent = smOn ? `✓ ${smLbl}` : `+ ${smLbl}`;
-          btnSm.onclick = () => {
-            btnSm.textContent = '同步中...';
-            settings = { ...settings, noTunStartMenuShortcut: !smOn };
-            invokeSidecar({ action: 'proxyToggleStartMenu', enabled: !smOn });
-          };
-          pxActs.appendChild(btnSm);
-        }
-        if (pxEnabled && !pxRunning && supportsDesk) {
-          const btnRs = document.createElement('button');
-          btnRs.type = 'button';
-          btnRs.className = 'mini-btn';
-          let armed = false;
-          btnRs.textContent = '重启生效';
-          btnRs.onclick = () => {
-            if (!armed) {
-              armed = true;
-              btnRs.textContent = '确认重启?';
-              showToast('再次点击「确认重启?」将重启 Antigravity 进入免 TUN 模式');
-              return;
-            }
-            btnRs.textContent = '重启中...';
-            invokeSidecar({ action: 'proxyRestart' });
-          };
-          pxActs.appendChild(btnRs);
-        }
-        pxBox.appendChild(pxActs);
-        box.appendChild(pxBox);
-      }
-      // Subtle version & manual update check footer in Usage tab
-      const uFoot = document.createElement('div');
-      uFoot.className = 'upd-foot';
-      const curVer = upd?.currentVersion ? `v${upd.currentVersion}` : 'AGY Beautify';
-      const stTxt = upd?.hasUpdate
-        ? `发现新版 v${upd.latestVersion}`
-        : upd?.status === 'updating'
-          ? '正在更新...'
-          : upd?.status === 'checking'
-            ? '正在检查...'
-            : curVer;
-      uFoot.innerHTML = `<span>${escHtml(stTxt)}</span>`;
-      const actLink = document.createElement('button');
-      actLink.type = 'button';
-      actLink.className = 'upd-link';
-      if (upd?.hasUpdate) {
-        actLink.textContent = `⬆ 一键更新 v${upd.latestVersion}`;
-        actLink.onclick = () => {
-          actLink.textContent = '更新中...';
-          showToast(`正在下载并更新至 v${upd.latestVersion}...`);
-          invokeSidecar({ action: 'installUpdate' });
-        };
-      } else {
-        actLink.textContent = '检查更新';
-        actLink.onclick = () => {
-          actLink.textContent = '检查中...';
-          invokeSidecar({ action: 'checkUpdate' });
-        };
-      }
-      uFoot.appendChild(actLink);
-      box.appendChild(uFoot);
     }
     if (isFirstMount) repositionStudio();
   };
@@ -4021,7 +3764,6 @@ function pageInstallBeautifyRuntime(owner, hash, bindingName, zhExact, zhPattern
             <button type="button" data-p="month" class="${monitorPeriod === 'month' ? 'on' : ''}">近 30 天</button>
             <button type="button" data-p="all" class="${monitorPeriod === 'all' ? 'on' : ''}">全部</button>
           </div>
-          ${telemetry?.update?.hasUpdate ? `<button type="button" class="act-btn" id="monUpdate" style="border-color:rgba(52,211,153,0.55);color:${dark ? '#6ee7b7' : '#047857'};" title="发现新版本 v${escHtml(telemetry.update.latestVersion)}，点击一键下载更新">${telemetry.update.status === 'updating' ? '更新中...' : `⬆ 更新 v${escHtml(telemetry.update.latestVersion)}`}</button>` : ''}
           <button type="button" class="act-btn" id="monRefresh">↻ 刷新</button>
           <button type="button" class="act-btn" id="monClose">✕ 返回对话</button>
         </div>
@@ -4044,12 +3786,6 @@ function pageInstallBeautifyRuntime(owner, hash, bindingName, zhExact, zhPattern
         renderMonitorOverlay(true);
       };
     }
-    container.querySelector('#monUpdate')?.addEventListener('click', ev => {
-      const btn = ev.currentTarget;
-      btn.textContent = '更新中...';
-      showToast(`正在从 GitHub 下载并安装 v${telemetry?.update?.latestVersion || ''}...`);
-      invokeSidecar({ action: 'installUpdate' });
-    });
     container.querySelector('#monRefresh').onclick = () => {
       invokeSidecar({ action: 'refreshDashboard' });
       showToast('已刷新用量统计');
@@ -5393,7 +5129,6 @@ function pageInstallBeautifyRuntime(owner, hash, bindingName, zhExact, zhPattern
       syncMonitorNav();
       syncSidebarDock();
       syncOfficePreviews();
-      syncNoTunNoticeBanner();
       if (studioPopoverHost) { renderStudioContent(); repositionStudio(); }
       if (monitorOpen) renderMonitorOverlay();
       return true;
@@ -5423,7 +5158,6 @@ function pageInstallBeautifyRuntime(owner, hash, bindingName, zhExact, zhPattern
       syncContextCapsule();
       updateMonitorNavVisual();
       syncSidebarDock();
-      syncNoTunNoticeBanner();
       if (studioPopoverHost) updateStudioTelemetryInPlace();
       if (monitorOpen) renderMonitorOverlay();
       return true;
@@ -5458,8 +5192,6 @@ function pageInstallBeautifyRuntime(owner, hash, bindingName, zhExact, zhPattern
       sidebarDockHost = null;
       capsuleHost?.remove();
       toastHost?.remove();
-      noTunNoticeHost?.remove();
-      noTunNoticeHost = null;
       wpLayer?.remove();
       wpStyle?.remove();
       document.documentElement.removeAttribute('data-agy-beautify-popover-open');
@@ -5493,7 +5225,44 @@ function buildRuntimeBundle(owner, initialSettings) {
   return { code, hash };
 }
 
+export function createHubOriginsResolver(productRoots = [], now = Date.now) {
+  let cache = { origins: new Set(), at: 0 };
+  return async function hubOrigins() {
+    const t = now();
+    if (cache.origins.size > 0 && t - cache.at < 10_000) return cache.origins;
+    const hubs = discoverLiveHubEndpoints(productRoots);
+    const verified = new Set();
+    for (const h of hubs.slice(0, 6)) {
+      try {
+        const res = await loopbackFetch(`http://127.0.0.1:${h.httpPort}/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-codeium-csrf-token': h.csrfToken },
+          body: '{}',
+          redirect: 'error',
+          signal: AbortSignal.timeout(1500),
+        });
+        await res.body?.cancel();
+        if (res.ok) verified.add(new URL(`https://127.0.0.1:${h.httpsPort}`).origin);
+      } catch {}
+    }
+    if (verified.size > 0) cache = { origins: verified, at: t };
+    return verified;
+  };
+}
+
+function isLoopbackHttpsUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    return u.protocol === 'https:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost') && Boolean(u.port);
+  } catch {
+    return false;
+  }
+}
+
+const WORKBENCH_CHECK_EXPR = `Boolean(window === window.top && location.protocol === 'https:' && (location.hostname === '127.0.0.1' || location.hostname === 'localhost') && (location.pathname.startsWith('/c/') || document.querySelector('[data-testid="model-selector-trigger"],[data-main-content-header="true"],[data-testid="agent-input-box"],[data-testid="home-greeting"],[data-testid="conversation-view"]')))`;
+
 export function startBeautifyInjector({
+  cdpPort = 0,
   productRoots = [],
   getSettings,
   getSettingsMeta,
@@ -5507,6 +5276,9 @@ export function startBeautifyInjector({
   const owner = INSTANCE_TS;
   const sockets = new Map();
   const composerOrigin = createComposerOriginResolver(productRoots);
+  const hubOrigins = createHubOriginsResolver(productRoots);
+  const requestedPort = Number.isInteger(Number(cdpPort)) && Number(cdpPort) > 0 && Number(cdpPort) < 65536 ? Number(cdpPort) : 0;
+  let activePort = requestedPort || null;
   let cachedPages = [];
   let lastListAt = 0;
   let lastErr = '';
@@ -5607,34 +5379,63 @@ export function startBeautifyInjector({
     return entry;
   };
 
+  const resolveCandidatePorts = () => {
+    const ports = [];
+    if (requestedPort) ports.push(requestedPort);
+    try {
+      const filePort = Number(readFileSync(PORT_FILE, 'utf8').split(/\r?\n/)[0].trim());
+      if (Number.isInteger(filePort) && filePort >= 1 && filePort <= 65535 && !ports.includes(filePort)) {
+        ports.push(filePort);
+      }
+    } catch {}
+    return ports;
+  };
+
   const listPages = async () => {
     const now = Date.now();
     if (lastListAt && now - lastListAt < 4000) return cachedPages;
-    let port;
-    try { port = readFileSync(PORT_FILE, 'utf8').split(/\r?\n/)[0].trim(); }
-    catch { cdpState = 'missing'; logOnce('DevToolsActivePort not found'); return []; }
-    try {
-      if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error('invalid CDP port');
-      const res = await loopbackFetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(3000), redirect: 'error' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const targets = await res.json();
-      const origin = await composerOrigin();
-      const wsOrigin = new URL('ws://127.0.0.1:' + Number(port)).origin;
-      cachedPages = targets.filter(t => {
-        if (!origin || t?.type !== 'page' || typeof t.id !== 'string' || !t.id || !URL.canParse(t.url) || new URL(t.url).origin !== origin || !URL.canParse(t.webSocketDebuggerUrl)) return false;
-        const ws = new URL(t.webSocketDebuggerUrl);
-        return ws.origin === wsOrigin && ws.pathname === '/devtools/page/' + t.id && !ws.username && !ws.password;
-      });
-      lastListAt = now;
-      cdpState = origin ? 'ok' : 'unverified';
-      const ids = new Set(cachedPages.map(t => t.id));
-      for (const [id, entry] of sockets) if (!ids.has(id) || entry.origin !== origin) retire(entry, id);
-      return cachedPages;
-    } catch (err) {
-      cdpState = 'unreachable';
-      logOnce('CDP list failed: ' + err.message);
+    const candidatePorts = resolveCandidatePorts();
+    if (candidatePorts.length === 0) {
+      cdpState = 'missing';
+      activePort = null;
+      logOnce('DevToolsActivePort not found');
       return [];
     }
+    let lastListErr = null;
+    for (const port of candidatePorts) {
+      try {
+        const res = await loopbackFetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(3000), redirect: 'error' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const targets = await res.json();
+        const exactOrigin = await composerOrigin();
+        const allowedOrigins = exactOrigin ? new Set([exactOrigin]) : await hubOrigins();
+        const wsOrigin = new URL('ws://127.0.0.1:' + port).origin;
+        cachedPages = targets.filter(t => {
+          if (t?.type !== 'page' || typeof t.id !== 'string' || !t.id || !URL.canParse(t.url) || !URL.canParse(t.webSocketDebuggerUrl)) return false;
+          const targetOrigin = new URL(t.url).origin;
+          if (allowedOrigins.size > 0) {
+            if (!allowedOrigins.has(targetOrigin)) return false;
+          } else if (!isLoopbackHttpsUrl(t.url)) {
+            return false;
+          }
+          const ws = new URL(t.webSocketDebuggerUrl);
+          return ws.origin === wsOrigin && ws.pathname === '/devtools/page/' + t.id && !ws.username && !ws.password;
+        });
+        activePort = port;
+        lastListAt = now;
+        cdpState = (allowedOrigins.size > 0 || cachedPages.length > 0) ? 'ok' : 'unverified';
+        const ids = new Set(cachedPages.map(t => t.id));
+        for (const [id, entry] of sockets) {
+          if (!ids.has(id) || (allowedOrigins.size > 0 && !allowedOrigins.has(entry.origin))) retire(entry, id);
+        }
+        return cachedPages;
+      } catch (err) {
+        lastListErr = err;
+      }
+    }
+    cdpState = 'unreachable';
+    logOnce('CDP list failed: ' + (lastListErr?.message || 'unknown error'));
+    return [];
   };
 
   const tick = async () => {
@@ -5663,6 +5464,8 @@ export function startBeautifyInjector({
           const entry = sockets.get(target.id) || (await connect(target));
           const ctx = entry.context;
           if (!ctx) continue;
+          const isWorkbench = await evaluate(entry, ctx, WORKBENCH_CHECK_EXPR);
+          if (!isWorkbench || stopped) continue;
           const status = await evaluate(entry, ctx, `globalThis.__agyBeautifyRuntime ? { owner: globalThis.__agyBeautifyRuntime.owner, hash: globalThis.__agyBeautifyRuntime.hash, convId: globalThis.__agyBeautifyRuntime.readConversationId() } : null`);
           if (status === undefined || stopped) continue;
           if (status?.owner > owner) { await stop(); return; }
@@ -5693,7 +5496,8 @@ export function startBeautifyInjector({
           }
 
           if (getTelemetry) {
-            const tele = await getTelemetry(convId);
+            const httpsPort = Number(new URL(entry.origin).port) || 0;
+            const tele = await getTelemetry(convId, { httpsPort });
             const teleJson = JSON.stringify(tele);
             if (entry.lastTelemetryJson !== teleJson) {
               await evaluate(entry, ctx, `globalThis.__agyBeautifyRuntime?.updateTelemetry(${teleJson})`);
@@ -5739,5 +5543,5 @@ export function startBeautifyInjector({
 
   const timer = setInterval(tick, INTERVAL_MS);
   void tick();
-  return { stop, tick, triggerCompact, status: () => cdpState, attachedPages: () => sockets.size };
+  return { stop, tick, triggerCompact, status: () => cdpState, attachedPages: () => sockets.size, cdpPort: () => activePort };
 }
