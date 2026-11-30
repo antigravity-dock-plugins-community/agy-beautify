@@ -6344,25 +6344,13 @@ function pageInstallBeautifyRuntime(
     const patch = skipDefaults ? {} : { ...(wizardDraft || buildDraftFromSettings()) };
     const rev = ++localRev;
     const prevZh = settings.autoChinese;
+    const wasOnboarding = wizardIsOnboarding;
     settings = {
       ...settings,
       ...patch,
       onboardingCompleted: true,
       onboardingVersion: targetOnboardingVersion,
     };
-    if (settings.autoChinese === false && prevZh !== false) restoreLocalization();
-    else if (settings.autoChinese !== false) runLocalization(document.body);
-    if (settings.geminiModelPicker === false && modelPopoverHost) closeModelPopover();
-    applyWallpaperAndTheme();
-    syncContextCapsule();
-    syncMonitorNav();
-    syncSidebarDock(true);
-    syncOfficePreviews();
-    syncLiveThoughtChain();
-    syncNoTunNoticeBanner();
-    if (studioPopoverHost) { renderStudioContent(); repositionStudio(); }
-    if (monitorOpen) renderMonitorOverlay(true);
-    const wasOnboarding = wizardIsOnboarding;
     closeWizardModal();
     if (wasOnboarding) {
       invokeSidecar({ action: 'completeOnboarding', patch, clientRev: rev });
@@ -6375,6 +6363,19 @@ function pageInstallBeautifyRuntime(
         toast: `✓ 已更新 DIY 模块组合（当前启用 ${enabledCount}/${getFallbackModules().length} 项）`,
       });
     }
+    try {
+      if (settings.autoChinese === false && prevZh !== false) restoreLocalization();
+      else if (settings.autoChinese !== false) runLocalization(document.body);
+      if (settings.geminiModelPicker === false && modelPopoverHost) closeModelPopover();
+      applyWallpaperAndTheme();
+      syncContextCapsule();
+      syncMonitorNav();
+      syncSidebarDock(true);
+      syncOfficePreviews();
+      syncLiveThoughtChain();
+      if (studioPopoverHost) { renderStudioContent(); repositionStudio(); }
+      if (monitorOpen) renderMonitorOverlay(true);
+    } catch {}
   };
 
   const triggerWizardConflictRescan = () => {
@@ -7282,7 +7283,7 @@ function pageInstallBeautifyRuntime(
   return true;
 }
 
-function buildRuntimeBundle(owner, initialSettings) {
+export function buildRuntimeBundle(owner, initialSettings) {
   const fnSrc = pageInstallBeautifyRuntime.toString();
   const qHelperSrc = inspectQueuedItemIsCompact.toString();
   const guardHelperSrc = evaluateAutoCompactGuard.toString();

@@ -6,7 +6,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import vm from 'node:vm';
 import { parseArgs } from '../agy-dock-entry.mjs';
+import { buildRuntimeBundle } from '../sidecars/beautify_hub/injector.mjs';
 import { discoverLiveHubEndpoints } from '../sidecars/beautify_hub/telemetry.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -156,4 +158,175 @@ test('agy-dock-entry daemon lifecycle: start, health, idempotent attach, status,
     }
     fs.rmSync(fakeHome, { recursive: true, force: true });
   }
+});
+
+test('onboarding wizard closes cleanly on Skip / Close without dangling ReferenceError', () => {
+  const injectorSrc = fs.readFileSync(path.join(ROOT, 'sidecars', 'beautify_hub', 'injector.mjs'), 'utf8');
+  assert.equal(/\bsyncNoTunNoticeBanner\b/.test(injectorSrc), false, 'syncNoTunNoticeBanner reference must be removed');
+
+  const { code } = buildRuntimeBundle(Date.now(), {
+    onboardingCompleted: false,
+    onboardingVersion: 0,
+    autoChinese: false,
+    appearanceEnabled: false,
+    _agyDockManaged: true,
+  });
+
+  const makeClassList = () => {
+    const set = new Set();
+    return {
+      add: (...c) => c.forEach(x => set.add(x)),
+      remove: (...c) => c.forEach(x => set.delete(x)),
+      contains: x => set.has(x),
+      toggle: (x, f) => (f === undefined ? (set.has(x) ? (set.delete(x), false) : (set.add(x), true)) : (f ? set.add(x) : set.delete(x), Boolean(f))),
+    };
+  };
+
+  const makeEl = tag => {
+    const listeners = new Map();
+    let idVal = '';
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      children: [],
+      parentElement: null,
+      style: { cssText: '', setProperty() {}, removeProperty() {}, getPropertyValue: () => '' },
+      dataset: {},
+      className: '',
+      classList: makeClassList(),
+      shadowRoot: null,
+      textContent: '',
+      _innerHTML: '',
+      get id() { return idVal; },
+      set id(v) { idVal = String(v || ''); },
+      get isConnected() { return Boolean(this.parentElement); },
+      get innerHTML() { return this._innerHTML; },
+      set innerHTML(html) {
+        this._innerHTML = String(html || '');
+        const ids = new Map();
+        const re = /id=["']([^"']+)["']/g;
+        let m;
+        while ((m = re.exec(this._innerHTML))) {
+          const child = makeEl('button');
+          child.id = m[1];
+          ids.set(m[1], child);
+        }
+        this._shadowIds = ids;
+      },
+      attachShadow() {
+        const sr = makeEl('shadow-root');
+        sr.getElementById = id => sr._shadowIds?.get(id) || null;
+        sr.querySelectorAll = () => [];
+        sr.querySelector = () => null;
+        this.shadowRoot = sr;
+        return sr;
+      },
+      appendChild(c) { c.parentElement = this; this.children.push(c); return c; },
+      prepend(c) { return this.appendChild(c); },
+      remove() {
+        if (this.parentElement) {
+          this.parentElement.children = this.parentElement.children.filter(x => x !== this);
+          this.parentElement = null;
+        }
+      },
+      setAttribute() {},
+      getAttribute() { return null; },
+      removeAttribute() {},
+      hasAttribute() { return false; },
+      closest() { return null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener() {},
+      click() {
+        for (const fn of listeners.get('click') || []) fn({ target: this, preventDefault() {}, stopPropagation() {} });
+      },
+    };
+    return el;
+  };
+
+  const documentElement = makeEl('html');
+  documentElement.parentElement = { children: [] };
+  const head = makeEl('head');
+  const body = makeEl('body');
+  documentElement.appendChild(head);
+  documentElement.appendChild(body);
+  const findById = (node, id) => {
+    if (node.id === id) return node;
+    for (const c of node.children || []) {
+      const hit = findById(c, id);
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  const timers = [];
+  const invoked = [];
+  const sandbox = {
+    globalThis: null,
+    window: {
+      addEventListener() {},
+      removeEventListener() {},
+      matchMedia: () => ({ matches: false }),
+    },
+    document: {
+      documentElement,
+      head,
+      body,
+      createElement: t => makeEl(t),
+      getElementById: id => findById(documentElement, id),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener() {},
+      removeEventListener() {},
+      createTreeWalker: () => ({ nextNode: () => null }),
+    },
+    MutationObserver: class { observe() {} disconnect() {} },
+    NodeFilter: { SHOW_TEXT: 4 },
+    getComputedStyle: () => ({ position: 'static', backgroundColor: '' }),
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout() {},
+    setInterval: () => 1,
+    clearInterval() {},
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {},
+    __agyBeautifyInvoke: raw => invoked.push(JSON.parse(raw)),
+    Date,
+    Math,
+    JSON,
+    Map,
+    Set,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    Promise,
+    URL,
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.window.matchMedia = () => ({ matches: false });
+
+  const mounted = vm.runInNewContext(code, sandbox);
+  assert.equal(mounted, true);
+
+  // Trigger the 650ms auto-open onboarding timer
+  const openTimer = timers.find(t => t.ms === 650);
+  assert.ok(openTimer, 'onboarding auto-open timer should be registered');
+  openTimer.fn();
+
+  const wizHost = findById(documentElement, 'agy-beautify-wizard-host');
+  assert.ok(wizHost, 'wizard host should appear on first install');
+  const skipBtn = wizHost.shadowRoot.getElementById('wzSkip');
+  assert.ok(skipBtn, 'wzSkip button should exist in onboarding wizard');
+
+  // Clicking skip must close the wizard without throwing and invoke completeOnboarding
+  skipBtn.click();
+  assert.equal(findById(documentElement, 'agy-beautify-wizard-host'), null, 'wizard host should be removed after skip');
+  const completeEvt = invoked.find(p => p.action === 'completeOnboarding');
+  assert.ok(completeEvt, 'completeOnboarding should be invoked when closing onboarding wizard');
+
+  sandbox.__agyBeautifyRuntime?.dispose();
 });

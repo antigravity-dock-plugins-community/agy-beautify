@@ -1,5 +1,26 @@
 # Maintenance Log — haoan33.agy-beautify
 
+## [v2.0.3] - 2026-11-30 22:16
+
+### Summary
+- 修复 `v2.0.2` 首次欢迎向导（Onboarding Wizard）点击右上角 `✕`、`跳过（使用默认全部功能）`、`完成配置并立即生效` 或 `一键安全模式` 时完全无法退出界面的致命问题：
+  - 根因：在 AGY Dock 适配剥离免 TUN 模块时，`sidecars/beautify_hub/injector.mjs` 内的 `syncNoTunNoticeBanner` 定义已被移除，但 `commitWizardSelection()` 内第 6362 行仍残留调用 `syncNoTunNoticeBanner()`，导致点击任何确认/跳过/关闭按钮均在关闭弹窗和保存 `onboardingCompleted: true` 之前抛出 `ReferenceError`，且向导期间 `Esc` 与背景点击被禁用，从而卡死在首次欢迎弹窗。
+  - 修复：移除残留的 `syncNoTunNoticeBanner()` 调用，并调整 `commitWizardSelection()` 执行顺序——先保存内存状态、立即关闭向导弹窗并向后端发送 `completeOnboarding` / `applyModules` 持久化配置，再以 `try / catch` 保护各界面模块同步刷新。
+- 新增 `test/agy-dock.test.mjs` 回归测试：在隔离 `vm` + DOM 环境中加载 `buildRuntimeBundle()`，验证首次安装弹出向导后点击跳过按钮可无报错关闭弹窗并触发 `completeOnboarding`。
+- 版本号同步升级 `2.0.2` -> `2.0.3`。
+
+### Files Changed
+- `sidecars/beautify_hub/injector.mjs` — 移除 `commitWizardSelection()` 内已删除的 `syncNoTunNoticeBanner()` 调用并前置关闭弹窗与持久化触发、补充异常兜底；导出 `buildRuntimeBundle` 供自动化测试使用。
+- `test/agy-dock.test.mjs` — 新增 `onboarding wizard closes cleanly on Skip / Close without dangling ReferenceError` 回归测试。
+- `package.json`、`agy-plugin.json`、`agy-dock-entry.mjs`、`README.md` — 版本号同步升级至 `2.0.3`。
+- `dist/haoan33.agy-beautify-v2.0.3.zip` — 重新打包并校验 `v2.0.3` 安装包（18 个文件，204,197 字节）。
+
+### Verification
+- `node --check` 全部 `.mjs` 文件 -> `SYNTAX_OK`。
+- `node --test sidecars/beautify_hub/beautify.test.mjs test/agy-dock.test.mjs` -> `21/21` 全部通过（0 失败）。
+- `python scripts/package.py` -> `[OK] haoan33.agy-beautify-v2.0.3.zip | v2.0.3 | files=18 | size=204197 | sha256=571a0c2a0fd7ee3ef8fad6ebc3102955d6db3e981d93126bb74faf4914ebdb8c`。
+- `node "D:\Documents\codex\agy plugins mannager\scripts\scan-plugin.mjs" "dist\haoan33.agy-beautify-v2.0.3.zip" --json` -> `riskLevel: "none"`，`blocked: false`，`findings: []`，`scannedFiles: 13`。
+
 ## [v2.0.2] - 2026-11-30 21:20
 
 ### Summary

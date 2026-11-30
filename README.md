@@ -1,4 +1,4 @@
-> **AGY Dock 托管适配版 (`haoan33.agy-beautify` v2.0.2)**
+> **AGY Dock 托管适配版 (`haoan33.agy-beautify` v2.0.3)**
 >
 > 本仓库基于 [hongyanmo/agy-beautify](https://github.com/hongyanmo/agy-beautify)（`v2.0.1`，MIT License）Fork 并适配 **AGY Dock** 插件规范：
 > - 新增 `agy-plugin.json`、`agy-dock-entry.mjs`（支持 `--daemon` / `--stop` / `--status` 与 `--cdp-port`）及内置设置页 `settings.html`；
