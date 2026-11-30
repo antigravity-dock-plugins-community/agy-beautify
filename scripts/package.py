@@ -32,6 +32,7 @@ INCLUDE_ROOT_FILES = {
 }
 
 INCLUDE_HUB_FILES = {
+    "conflict_detector.mjs",
     "i18n_dict.mjs",
     "injector.mjs",
     "loopback_fetch.mjs",
@@ -53,7 +54,14 @@ def verify_zip(zip_path: Path) -> dict[str, object]:
         if corrupted is not None:
             raise ValueError(f"Corrupted ZIP entry {corrupted!r}")
         names = zf.namelist()
-        for required in ("agy-plugin.json", "package.json", "agy-dock-entry.mjs", "settings.html", "LICENSE"):
+        for required in (
+            "agy-plugin.json",
+            "package.json",
+            "agy-dock-entry.mjs",
+            "settings.html",
+            "LICENSE",
+            "sidecars/beautify_hub/conflict_detector.mjs",
+        ):
             if required not in names:
                 raise ValueError(f"Missing {required} at archive root")
         for name in names:

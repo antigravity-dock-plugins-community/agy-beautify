@@ -1,0 +1,192 @@
+name: Sync Upstream AGY Beautify
+
+on:
+  schedule:
+    - cron: '15 4 * * *' # 每天北京时间 12:15 自动检查一次上游新版
+  workflow_dispatch:
+    inputs:
+      target_tag:
+        description: '可选：指定要同步的上游 Tag（留空则自动取最新稳定版）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  sync-upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Setup Node.js and Python
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Fetch upstream releases
+        id: fetch_upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ github.event.inputs.target_tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote remove upstream 2>/dev/null || true
+          git remote add upstream https://github.com/hongyanmo/agy-beautify.git
+          git fetch upstream --tags --prune
+
+          if [ -n "$INPUT_TAG" ]; then
+            UPSTREAM_TAG="$INPUT_TAG"
+          else
+            UPSTREAM_TAG=$(gh api repos/hongyanmo/agy-beautify/releases/latest --jq '.tag_name' 2>/dev/null || true)
+            if [ -z "$UPSTREAM_TAG" ] || [ "$UPSTREAM_TAG" = "null" ]; then
+              UPSTREAM_TAG=$(git tag -l 'v*' --sort=-v:refname | head -n 1)
+            fi
+          fi
+
+          if [ -z "$UPSTREAM_TAG" ]; then
+            echo "No upstream tag found."
+            echo "should_sync=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "upstream_tag=$UPSTREAM_TAG" >> "$GITHUB_OUTPUT"
+          echo "Latest upstream tag: $UPSTREAM_TAG"
+
+          if git merge-base --is-ancestor "$UPSTREAM_TAG" HEAD; then
+            echo "Already up to date with $UPSTREAM_TAG."
+            echo "should_sync=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BRANCH="sync/upstream-$UPSTREAM_TAG"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "should_sync=true" >> "$GITHUB_OUTPUT"
+
+          RELEASE_URL=$(gh api "repos/hongyanmo/agy-beautify/releases/tags/$UPSTREAM_TAG" --jq '.html_url' 2>/dev/null || echo "https://github.com/hongyanmo/agy-beautify/releases")
+          echo "release_url=$RELEASE_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Try merge and create Draft PR
+        if: steps.fetch_upstream.outputs.should_sync == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_TAG: ${{ steps.fetch_upstream.outputs.upstream_tag }}
+          BRANCH: ${{ steps.fetch_upstream.outputs.branch }}
+          RELEASE_URL: ${{ steps.fetch_upstream.outputs.release_url }}
+        run: |
+          EXISTING_PR=$(gh pr list --repo "${{ github.repository }}" --head "$BRANCH" --state open --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Draft/Open PR #$EXISTING_PR already exists for $BRANCH."
+            exit 0
+          fi
+
+          git checkout -B "$BRANCH" main
+
+          MERGE_OK=true
+          CONFLICTS=""
+          if ! git merge --no-commit --no-ff "$UPSTREAM_TAG"; then
+            MERGE_OK=false
+            CONFLICTS=$(git diff --name-only --diff-filter=U || true)
+            git merge --abort || true
+          else
+            # 保护 AGY Dock 规范：确保禁用的独立模块不会被上游带回
+            for banned in \
+              sidecars/beautify_hub/proxy_bridge.mjs \
+              sidecars/beautify_hub/setup_notun.mjs \
+              sidecars/beautify_hub/updater.mjs \
+              sidecars/beautify_hub/sidecar.json; do
+              if [ -e "$banned" ]; then
+                git rm -f "$banned" >/dev/null 2>&1 || rm -f "$banned"
+              fi
+            done
+          fi
+
+          TEST_STATUS="skipped"
+          PKG_STATUS="skipped"
+          if [ "$MERGE_OK" = "true" ]; then
+            if node --test sidecars/beautify_hub/beautify.test.mjs test/agy-dock.test.mjs; then
+              TEST_STATUS="passed"
+            else
+              TEST_STATUS="failed"
+            fi
+            if python3 scripts/package.py; then
+              PKG_STATUS="passed"
+            else
+              PKG_STATUS="failed"
+            fi
+            rm -rf dist/
+          fi
+
+          if [ "$MERGE_OK" = "true" ]; then
+            git add -A
+            git commit -m "chore(sync): merge upstream hongyanmo/agy-beautify $UPSTREAM_TAG"
+            PR_TITLE="chore(sync): 同步上游 $UPSTREAM_TAG（自动合入，待检查）"
+            PR_BODY=$(cat <<EOF
+          检测到上游仓库 [hongyanmo/agy-beautify](https://github.com/hongyanmo/agy-beautify) 发布了新版本 **$UPSTREAM_TAG**（[查看发布说明]($RELEASE_URL)）。
+
+          ### 自动合并检查结果
+          - 代码合并：✅ 无冲突合入（已自动剔除 \`proxy_bridge.mjs\` / \`setup_notun.mjs\` / \`updater.mjs\` / \`sidecar.json\`）
+          - 自动化测试 (\`node --test\`)：**$TEST_STATUS**
+          - 打包校验 (\`scripts/package.py\`)：**$PKG_STATUS**
+
+          ### 合并前请核对
+          1. 检查 \`agy-plugin.json\`、\`package.json\`、\`agy-dock-entry.mjs\` 与 \`MAINTENANCE_LOG.md\` 中的版本号同步；
+          2. 确认 \`settings.html\` 与 \`injector.mjs\` 是否需要补充或调整共存开关；
+          3. 确认无误后将此草稿（Draft PR）转为正式 PR 并合并，再发布新 Release。
+          EOF
+          )
+          else
+            cat > UPSTREAM_SYNC_TODO.md <<EOF
+          # 上游同步待办（$UPSTREAM_TAG）
+
+          - 上游仓库：[hongyanmo/agy-beautify](https://github.com/hongyanmo/agy-beautify)
+          - 最新版本：[$UPSTREAM_TAG]($RELEASE_URL)
+          - 检测时间：$(date -u +"%Y-%m-%d %H:%M UTC")
+
+          以下文件与 AGY Dock 适配版存在合并冲突，需要人工或 AI 协助合并并剥离独立免 TUN / 自更新 / 自卸载模块：
+
+          \`\`\`
+          $CONFLICTS
+          \`\`\`
+
+          本地执行参考：
+          \`\`\`bash
+          git fetch upstream --tags
+          git merge $UPSTREAM_TAG
+          \`\`\`
+          EOF
+            git add UPSTREAM_SYNC_TODO.md
+            git commit -m "chore(sync): track upstream $UPSTREAM_TAG (conflicts require adaptation)"
+            PR_TITLE="chore(sync): 发现上游新版 $UPSTREAM_TAG（需人工/AI 适配冲突）"
+            PR_BODY=$(cat <<EOF
+          检测到上游仓库 [hongyanmo/agy-beautify](https://github.com/hongyanmo/agy-beautify) 发布了新版本 **$UPSTREAM_TAG**（[查看发布说明]($RELEASE_URL)）。
+
+          ### 自动合并状态
+          - ⚠️ 自动合入遇到冲突，已在分支中添加 \`UPSTREAM_SYNC_TODO.md\`（请合并前清理或由 AI 完成适配后删除该文件）。
+
+          **存在冲突的文件：**
+          \`\`\`
+          $CONFLICTS
+          \`\`\`
+
+          你可以直接在本地让 AI 帮你完成：\`AGY BEAUTY 上游更新到 $UPSTREAM_TAG 了，适配一下\`。
+          EOF
+          )
+          fi
+
+          git push --force-with-lease origin "$BRANCH"
+          gh pr create \
+            --repo "${{ github.repository }}" \
+            --base main \
+            --head "$BRANCH" \
+            --draft \
+            --title "$PR_TITLE" \
+            --body "$PR_BODY"

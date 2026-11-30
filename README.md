@@ -1,8 +1,9 @@
-> **AGY Dock 托管适配版 (`haoan33.agy-beautify` v1.7.1)**
+> **AGY Dock 托管适配版 (`haoan33.agy-beautify` v2.0.2)**
 >
-> 本仓库基于 [hongyanmo/agy-beautify](https://github.com/hongyanmo/agy-beautify)（MIT License）Fork 并适配 **AGY Dock** 插件规范：
+> 本仓库基于 [hongyanmo/agy-beautify](https://github.com/hongyanmo/agy-beautify)（`v2.0.1`，MIT License）Fork 并适配 **AGY Dock** 插件规范：
 > - 新增 `agy-plugin.json`、`agy-dock-entry.mjs`（支持 `--daemon` / `--stop` / `--status` 与 `--cdp-port`）及内置设置页 `settings.html`；
-> - 移除与 AGY Dock 生命周期冲突或受安全扫描限制的独立自更新器、免 TUN 桌面快捷方式接管及进程重启模块（代理与更新均由 AGY Dock 统一托管）；
+> - 完整保留 10 项模块化 DIY 开关、首次欢迎向导、插件冲突检测中心（含弹窗与残留清理）、全屏监控台调用明细（含 `tok/s` 与首字延迟 TTFT）、运行中实时思维链与子智能体防重复压缩等新特性；
+> - 移除与 AGY Dock 生命周期冲突或受安全扫描限制的独立自更新器、免 TUN 桌面快捷方式接管、进程重启及独立自卸载模块（代理与更新/卸载均由 AGY Dock 统一托管）；
 > - 兼容无侧边栏环境变量下的 `daemon/hub_*.json` 配额发现与 CDP 注入。
 
 ---

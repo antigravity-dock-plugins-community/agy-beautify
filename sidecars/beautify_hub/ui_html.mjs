@@ -82,15 +82,59 @@ export function createSidebarHtml() {
     .badge.warn { color: var(--agy-warn); border-color: rgba(251,191,36,0.45); }
     .badge.err { color: var(--agy-err); border-color: rgba(248,113,113,0.45); }
     .tabs {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
       margin-bottom: 12px; padding: 4px; border-radius: 12px;
       background: var(--agy-card); border: 1px solid var(--agy-border);
     }
     .tab {
       border: 0; background: transparent; color: var(--agy-text-sub);
-      padding: 7px 4px; border-radius: 9px; cursor: pointer;
-      font-size: 12px; font-weight: 600; transition: all .14s ease;
+      padding: 7px 2px; border-radius: 9px; cursor: pointer;
+      font-size: 11.5px; font-weight: 600; transition: all .14s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
     }
+    .tab-dot {
+      display: none; background: #ef4444; color: #fff;
+      font-size: 9.5px; font-weight: 800; padding: 0 4.5px; border-radius: 999px; line-height: 1.35;
+    }
+    .tab-dot.show { display: inline-block; }
+    .mod-item {
+      display: flex; align-items: flex-start; gap: 8px;
+      padding: 8px 9px; border-radius: 10px;
+      border: 1px solid var(--agy-border); background: var(--agy-card-alt);
+      cursor: pointer; margin-bottom: 6px;
+    }
+    .mod-item.conflict { border-color: rgba(248,113,113,0.55); background: rgba(239,68,68,0.08); }
+    .mod-item-main { flex: 1; min-width: 0; }
+    .mod-item-top { display: flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12px; color: var(--agy-text); flex-wrap: wrap; }
+    .mod-cat {
+      font-size: 9.5px; padding: 1px 6px; border-radius: 999px;
+      background: var(--agy-card); border: 1px solid var(--agy-border); color: var(--agy-text-muted);
+    }
+    .cf-box {
+      padding: 9px 10px; border-radius: 11px; margin-bottom: 7px;
+      border: 1px solid var(--agy-border); background: var(--agy-card-alt);
+    }
+    .cf-box.active { border-color: rgba(248,113,113,0.55); background: rgba(239,68,68,0.09); }
+    .cf-box.avoided { border-color: rgba(52,211,153,0.45); background: rgba(16,185,129,0.08); }
+    .cf-tag {
+      display: inline-block; font-size: 10px; font-weight: 700; padding: 1.5px 6px; border-radius: 999px;
+    }
+    .cf-tag.err { background: rgba(239,68,68,0.2); color: var(--agy-err); }
+    .cf-tag.warn { background: rgba(245,158,11,0.2); color: var(--agy-warn); }
+    .cf-tag.ok { background: rgba(16,185,129,0.2); color: var(--agy-ok); }
+    .cf-tag.muted { background: var(--agy-card); color: var(--agy-text-muted); }
+    .ev-mini {
+      display: inline-block; font-size: 10px; padding: 1px 5px; border-radius: 5px;
+      background: var(--agy-card); border: 1px solid var(--agy-border); color: var(--agy-text-muted);
+      margin: 2px 3px 0 0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .mod-off-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 11px; border-radius: 11px; margin-bottom: 10px;
+      background: rgba(245,158,11,0.12); border: 1px solid rgba(251,191,36,0.42);
+      font-size: 11.5px; color: var(--agy-text);
+    }
+    .mod-off-banner.show { display: flex; }
     .tab:hover { color: var(--agy-text); background: var(--agy-card-alt); }
     .tab.active {
       background: linear-gradient(135deg, #2563eb, #7c3aed);
@@ -285,6 +329,7 @@ export function createSidebarHtml() {
 
     <div class="tabs">
       <button type="button" class="tab active" data-tab="wallpaper">外观壁纸</button>
+      <button type="button" class="tab" data-tab="modules">模块冲突<span id="tabConflictDot" class="tab-dot"></span></button>
       <button type="button" class="tab" data-tab="dashboard">用量仪表</button>
       <button type="button" class="tab" data-tab="ui">界面功能</button>
       <button type="button" class="tab" data-tab="reveal">右键定位</button>
@@ -292,6 +337,10 @@ export function createSidebarHtml() {
 
     <!-- Tab 1: Humanized Appearance, Liquid Glass & Wallpapers -->
     <section id="tab-wallpaper" class="panel active">
+      <div id="appearanceOffBanner" class="mod-off-banner">
+        <span>🎨 <b>外观美化模块已禁用</b>（当前零样式注入，完美兼容其他美化插件）</span>
+        <button type="button" class="btn primary" id="btnEnableAppearance">一键启用</button>
+      </div>
       <div class="card">
         <h3>界面深浅色 & 表面材质</h3>
         <div class="sub-txt" style="margin-bottom:6px;">界面配色（一键在浅色柔光 / 深色暗夜之间切换）</div>
@@ -329,7 +378,7 @@ export function createSidebarHtml() {
           </label>
         </h3>
         <div id="wpDropzone" class="dropzone">
-          拖放图片到此处、点击右上角按钮，或按 <b>Ctrl+V</b> 粘贴截图即可设为壁纸
+          拖放图片到此处、点击右上角按钮，或按 <b>Ctrl+V / ⌘V</b> 粘贴截图即可设为壁纸
         </div>
         <div class="filter-pills" id="wpFilters">
           <button type="button" class="f-pill active" data-filter="all">全部</button>
@@ -373,6 +422,61 @@ export function createSidebarHtml() {
             <input id="rngSat" type="range" min="60" max="150" step="2" value="108" />
           </div>
         </details>
+      </div>
+    </section>
+
+    <!-- Tab 1B: Modular DIY & Plugin Conflict Detection -->
+    <section id="tab-modules" class="panel">
+      <div class="card" id="officialVerCard">
+        <h3>
+          <span>🏛️ Antigravity 官方版本状态</span>
+          <span id="offVerBadge" class="badge">检测中...</span>
+        </h3>
+        <div id="offVerMeta" class="sub-txt" style="line-height:1.55;">正在读取本机 Antigravity 官方客户端版本与页面 DOM 锚点健康状态...</div>
+        <div class="row-actions" style="margin-top:9px;flex-wrap:wrap;">
+          <button id="btnSafeMode" type="button" class="btn">🛡️ 一键安全模式（全部静音）</button>
+        </div>
+        <div id="offActionMsg" class="sub-txt" style="margin-top:5px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>🛡️ 插件冲突检测中心</span>
+          <span id="cfStatusBadge" class="badge">扫描中...</span>
+        </h3>
+        <div class="sub-txt" id="cfSummaryText">自动扫描已安装插件、页面实时 DOM 注入与外部底层代理 (DLL / DYLD / LD_PRELOAD)，精准指出哪项模块与哪款插件冲突。</div>
+        <div class="stats-grid" style="margin-top:8px;">
+          <div class="stat-box"><div class="stat-label">已扫描插件</div><div id="cfScanned" class="stat-val">0</div></div>
+          <div class="stat-box"><div class="stat-label">活跃冲突（需处理）</div><div id="cfActive" class="stat-val">0</div></div>
+          <div class="stat-box"><div class="stat-label">已安全避让</div><div id="cfAvoided" class="stat-val">0</div></div>
+          <div class="stat-box"><div class="stat-label">已停用插件重叠</div><div id="cfInactive" class="stat-val">0</div></div>
+        </div>
+        <div class="row-actions" style="margin-top:9px;flex-wrap:wrap;">
+          <button id="btnRescanConflicts" type="button" class="btn">↻ 重新扫描冲突</button>
+          <button id="btnAvoidAllConflicts" type="button" class="btn primary" style="display:none;">🛡️ 一键避让全部活跃冲突</button>
+          <button id="btnOpenWizardModal" type="button" class="btn">✨ 打开 DIY 欢迎向导弹窗</button>
+        </div>
+        <div id="cfActionMsg" class="sub-txt" style="margin-top:6px;"></div>
+        <div id="cfConflictList" style="margin-top:9px;"></div>
+        <details class="advanced" style="margin-top:8px;">
+          <summary>查看已扫描的全部插件明细</summary>
+          <div id="cfPluginList" style="margin-top:8px;"></div>
+        </details>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>🧩 全功能模块化 DIY（10 项独立开关）</span>
+          <span id="modEnabledCount" class="muted">10 / 10</span>
+        </h3>
+        <div class="sub-txt" style="margin-bottom:8px;">只勾选你需要的功能；取消勾选后对应模块会立即停止注入与事件监听，与其他插件和平共存。</div>
+        <div class="filter-pills" id="modProfileBtns">
+          <button type="button" class="f-pill" data-mprof="full">✨ 全能满血</button>
+          <button type="button" class="f-pill" data-mprof="smart-avoid">🛡️ 智能防冲突</button>
+          <button type="button" class="f-pill" data-mprof="efficiency">⚡ 纯效率 (关美化)</button>
+          <button type="button" class="f-pill" data-mprof="visual">🎨 纯美学轻享</button>
+        </div>
+        <div id="modToggleList"></div>
       </div>
     </section>
 
@@ -432,7 +536,7 @@ export function createSidebarHtml() {
       </div>
     </section>
 
-    <!-- Tab 3: Gemini Model Picker, Auto Chinese & Capsule -->
+    <!-- Tab 3: Gemini Model Picker, Auto Chinese, Thought Chain & Capsule -->
     <section id="tab-ui" class="panel">
       <div class="card">
         <h3>Gemini 星尘模型选择器</h3>
@@ -465,7 +569,14 @@ export function createSidebarHtml() {
       </div>
 
       <div class="card">
-        <h3>左侧监控台、左下角状态卡 & 底栏快捷胶囊（✦）</h3>
+        <h3>左侧监控台、左下角状态卡、思维链 & 底栏胶囊（✦）</h3>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-title">运行中实时显示思维链与步骤心跳提示</div>
+            <div class="toggle-sub">任务执行时实时展示当前思考摘要、正在调用的工具与连接心跳，避免只看计时器以为掉线</div>
+          </div>
+          <input type="checkbox" data-setting="showLiveThoughtChain" />
+        </div>
         <div class="toggle-row">
           <div>
             <div class="toggle-title">在左侧导航栏显示「监控台」入口</div>

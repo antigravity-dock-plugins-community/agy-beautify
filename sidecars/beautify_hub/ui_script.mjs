@@ -202,6 +202,241 @@ function renderDashboard(data) {
       mBox.appendChild(row);
     }
   }
+
+  renderConflictsAndModules(data);
+}
+
+let lastConflictUiSig = '';
+function renderConflictsAndModules(data) {
+  const s = data?.settings || {};
+  const cf = data?.conflicts;
+  const mods = Array.isArray(data?.modules) ? data.modules : [];
+  const modFlags = mods.map(m => s[m.settingKey] !== false ? 1 : 0).join('');
+  const uiSig = JSON.stringify([modFlags, cf?.summary, cf?.officialStatus, (cf?.conflicts || []).map(c => [c.id, c.active, c.avoided, c.sourceEnabled, c.isOrphanResidue, c.canCleanupResidue]), (cf?.plugins || []).length]);
+  if (uiSig === lastConflictUiSig) return;
+  lastConflictUiSig = uiSig;
+
+  const offSt = cf?.officialStatus;
+  const offBadge = document.getElementById('offVerBadge');
+  const offMeta = document.getElementById('offVerMeta');
+  if (offSt && offBadge && offMeta) {
+    offBadge.textContent = offSt.label || '未知';
+    offBadge.className = 'badge ' + (offSt.status === 'dom-changed' ? 'err' : offSt.status === 'updated' ? 'warn' : offSt.status === 'verified' ? 'ok' : '');
+    const domTxt = offSt.domHealth?.checked
+      ? (offSt.domHealth.ok ? '✓ 核心页面锚点正常' : '⚠ 锚点缺失：' + (offSt.domHealth.missingAnchors || []).join(', '))
+      : '待页面连接后自检';
+    offMeta.textContent = offSt.detail + '（插件验证基线：v' + (offSt.testedVersion || '44.9.1') + ' · ' + domTxt + '）';
+  }
+
+  const appBanner = document.getElementById('appearanceOffBanner');
+  if (appBanner) appBanner.classList.toggle('show', s.appearanceEnabled === false);
+
+  const dot = document.getElementById('tabConflictDot');
+  const activeCount = cf?.summary?.activeConflicts || 0;
+  if (dot) {
+    dot.textContent = String(activeCount);
+    dot.classList.toggle('show', activeCount > 0);
+  }
+
+  const badge = document.getElementById('cfStatusBadge');
+  if (badge && cf?.summary) {
+    const st = cf.summary.status;
+    if (st === 'conflict') { badge.textContent = '⚠ ' + activeCount + ' 项高危冲突'; badge.className = 'badge err'; }
+    else if (st === 'warn') { badge.textContent = '⚠ ' + activeCount + ' 项功能重叠'; badge.className = 'badge warn'; }
+    else if (st === 'avoided') { badge.textContent = '✓ 已全部安全避让'; badge.className = 'badge ok'; }
+    else { badge.textContent = '✓ 无冲突'; badge.className = 'badge ok'; }
+  }
+
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+  if (cf?.summary) {
+    setVal('cfScanned', cf.summary.scannedPlugins ?? 0);
+    setVal('cfActive', cf.summary.activeConflicts ?? 0);
+    setVal('cfAvoided', cf.summary.avoidedCount ?? 0);
+    setVal('cfInactive', cf.summary.inactiveConflicts ?? 0);
+    const activeEl = document.getElementById('cfActive');
+    if (activeEl) activeEl.style.color = activeCount > 0 ? 'var(--agy-err)' : 'var(--agy-ok)';
+    const avoidBtn = document.getElementById('btnAvoidAllConflicts');
+    if (avoidBtn) {
+      avoidBtn.style.display = activeCount > 0 ? 'inline-flex' : 'none';
+      avoidBtn.textContent = '🛡️ 一键避让全部活跃冲突 (' + activeCount + ')';
+    }
+  }
+
+  const cfList = document.getElementById('cfConflictList');
+  if (cfList && cf) {
+    const items = Array.isArray(cf.conflicts) ? cf.conflicts : [];
+    if (!items.length) {
+      cfList.innerHTML = '<div class="cf-box avoided" style="text-align:center;font-size:11.5px;">✅ 已扫描全部已安装插件，当前未发现任何冲突！</div>';
+    } else {
+      cfList.innerHTML = '';
+      for (const c of items) {
+        const box = document.createElement('div');
+        box.className = 'cf-box' + (c.active ? ' active' : c.avoided ? ' avoided' : '');
+        const head = document.createElement('div');
+        head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px;';
+        const pair = document.createElement('div');
+        pair.style.cssText = 'font-size:12px;font-weight:700;color:var(--agy-text);';
+        pair.textContent = c.moduleIcon + ' ' + c.moduleShortName + ' ⚡ ' + c.sourceName + (c.sourceEnabled ? '' : ' (已停用)');
+        const tag = document.createElement('span');
+        tag.className = 'cf-tag ' + (c.active ? (c.isOrphanResidue ? 'warn' : 'err') : c.avoided ? 'ok' : 'muted');
+        tag.textContent = c.active ? (c.isOrphanResidue ? '🧹 窗口内存残留' : '🔴 活跃冲突') : c.avoided ? '✓ 已避让' : '对方已停用';
+        head.append(pair, tag);
+        const reason = document.createElement('div');
+        reason.className = 'sub-txt';
+        reason.style.cssText = 'line-height:1.45;margin-bottom:5px;';
+        reason.textContent = c.reason;
+        const foot = document.createElement('div');
+        foot.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;';
+        const evWrap = document.createElement('div');
+        for (const ev of (c.evidence || []).slice(0, 3)) {
+          const sp = document.createElement('span');
+          sp.className = 'ev-mini';
+          sp.textContent = ev;
+          evWrap.appendChild(sp);
+        }
+        foot.appendChild(evWrap);
+        const btnWrap = document.createElement('div');
+        btnWrap.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;';
+        if (c.canCleanupResidue && c.cleanupTarget) {
+          const cleanBtn = document.createElement('button');
+          cleanBtn.type = 'button';
+          cleanBtn.className = 'btn primary';
+          cleanBtn.style.cssText = 'padding:4px 9px;font-size:11px;';
+          cleanBtn.textContent = '🧹 一键清理残留';
+          cleanBtn.onclick = async () => {
+            cleanBtn.disabled = true;
+            cleanBtn.textContent = '正在清理...';
+            const msg = document.getElementById('cfActionMsg');
+            try {
+              const res = await post('/api/conflicts/cleanup-residue', { target: c.cleanupTarget });
+              if (res?.conflicts && latestData) {
+                latestData.conflicts = res.conflicts;
+                latestData.settings = res.settings || latestData.settings;
+                renderConflictsAndModules(latestData);
+              }
+              const cleaned = (res?.cleanedGlobals?.length || 0) + (res?.cleanedNodes?.length || 0);
+              if (msg) msg.textContent = res?.ok
+                ? (cleaned > 0 ? ('✓ 已清理 ' + cleaned + ' 处旧插件页面残留，冲突已解除！') : '✓ 当前窗口已无对应残留')
+                : (res?.error || '清理失败，请按 Ctrl+R / ⌘R 重载窗口');
+              await refresh(false);
+            } finally {
+              cleanBtn.disabled = false;
+            }
+          };
+          btnWrap.appendChild(cleanBtn);
+        }
+        if (c.sourceEnabled) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn' + (c.moduleEnabled && !c.canCleanupResidue ? ' primary' : '');
+          btn.style.cssText = 'padding:4px 9px;font-size:11px;';
+          btn.textContent = c.moduleEnabled ? ('禁用「' + c.moduleShortName + '」') : '恢复启用';
+          btn.onclick = async () => {
+            const nextVal = !c.moduleEnabled;
+            const res = await post('/api/modules/apply', { patch: { [c.settingKey]: nextVal } });
+            const msg = document.getElementById('cfActionMsg');
+            if (msg) msg.textContent = nextVal ? ('✓ 已重新启用「' + c.moduleShortName + '」模块') : ('✓ 已禁用「' + c.moduleShortName + '」模块，成功避让冲突');
+            if (res?.conflicts && latestData) {
+              latestData.settings = res.settings;
+              latestData.conflicts = res.conflicts;
+              renderConflictsAndModules(latestData);
+            }
+            lastWallpaperSig = '';
+            await refresh(false);
+          };
+          btnWrap.appendChild(btn);
+        }
+        if (btnWrap.childNodes.length > 0) foot.appendChild(btnWrap);
+        box.append(head, reason, foot);
+        cfList.appendChild(box);
+      }
+    }
+  }
+
+  const plBox = document.getElementById('cfPluginList');
+  if (plBox && cf) {
+    const pls = Array.isArray(cf.plugins) ? cf.plugins : [];
+    plBox.innerHTML = '';
+    if (!pls.length) {
+      plBox.innerHTML = '<div class="sub-txt">未发现其他已安装插件。</div>';
+    } else {
+      for (const p of pls) {
+        const row = document.createElement('div');
+        row.className = 'hist-item';
+        const left = document.createElement('div');
+        left.className = 'hist-main';
+        const nm = document.createElement('div');
+        nm.className = 'hist-name';
+        nm.textContent = (p.enabled ? '🟢 ' : '⚪ ') + p.displayName + (p.version ? ' v' + p.version : '');
+        const sub = document.createElement('div');
+        sub.className = 'hist-dir';
+        sub.textContent = (p.enabled ? '已启用' : '已停用') + (p.usesCdp ? ' · CDP 页面注入' : '') + (p.hasSidecar ? ' · 含 Sidecar' : '');
+        left.append(nm, sub);
+        const st = document.createElement('span');
+        st.className = 'cf-tag ' + (p.activeConflictCount > 0 ? 'err' : p.conflictCount > 0 ? 'muted' : 'ok');
+        st.textContent = p.activeConflictCount > 0 ? (p.activeConflictCount + ' 冲突') : p.conflictCount > 0 ? (p.conflictCount + ' 重叠') : '✓ 兼容';
+        row.append(left, st);
+        plBox.appendChild(row);
+      }
+    }
+  }
+
+  const modBox = document.getElementById('modToggleList');
+  const cntEl = document.getElementById('modEnabledCount');
+  if (modBox && mods.length) {
+    const enabledCount = mods.filter(m => s[m.settingKey] !== false).length;
+    if (cntEl) cntEl.textContent = enabledCount + ' / ' + mods.length + ' 已启用';
+    const byMod = cf?.byModule || {};
+    modBox.innerHTML = '';
+    for (const m of mods) {
+      const on = s[m.settingKey] !== false;
+      const hits = byMod[m.id] || [];
+      const activeHit = hits.find(h => h.sourceEnabled && on);
+      const avoidedHit = hits.find(h => h.sourceEnabled && !on);
+      const row = document.createElement('label');
+      row.className = 'mod-item' + (activeHit ? ' conflict' : '');
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = on;
+      chk.style.marginTop = '2px';
+      chk.onchange = async () => {
+        const res = await post('/api/modules/apply', { patch: { [m.settingKey]: chk.checked } });
+        if (res?.conflicts && latestData) {
+          latestData.settings = res.settings;
+          latestData.conflicts = res.conflicts;
+          renderConflictsAndModules(latestData);
+        }
+        lastWallpaperSig = '';
+        await refresh(false);
+      };
+      const main = document.createElement('div');
+      main.className = 'mod-item-main';
+      const top = document.createElement('div');
+      top.className = 'mod-item-top';
+      top.innerHTML = '<span>' + m.icon + '</span><span></span><span class="mod-cat"></span>';
+      top.children[1].textContent = m.name;
+      top.children[2].textContent = m.category;
+      const desc = document.createElement('div');
+      desc.className = 'toggle-sub';
+      desc.textContent = m.desc;
+      main.append(top, desc);
+      if (activeHit) {
+        const tg = document.createElement('div');
+        tg.style.marginTop = '3px';
+        tg.innerHTML = '<span class="cf-tag err"></span>';
+        tg.firstChild.textContent = '⚠ 与「' + activeHit.sourceName + '」冲突';
+        main.appendChild(tg);
+      } else if (avoidedHit) {
+        const tg = document.createElement('div');
+        tg.style.marginTop = '3px';
+        tg.innerHTML = '<span class="cf-tag ok"></span>';
+        tg.firstChild.textContent = '✓ 已关闭以避让「' + avoidedHit.sourceName + '」';
+        main.appendChild(tg);
+      }
+      row.append(chk, main);
+      modBox.appendChild(row);
+    }
+  }
 }
 
 function renderWallpapers(data) {
@@ -491,6 +726,20 @@ document.getElementById('btnCompactNow')?.addEventListener('click', async () => 
   await post('/api/compact', {});
 });
 
+document.getElementById('btnSafeMode')?.addEventListener('click', async () => {
+  const msg = document.getElementById('offActionMsg');
+  const res = await post('/api/plugin/safe-mode', {});
+  if (res?.conflicts && latestData) {
+    latestData.settings = res.settings;
+    latestData.conflicts = res.conflicts;
+    lastConflictUiSig = '';
+    renderConflictsAndModules(latestData);
+  }
+  if (msg) msg.textContent = '🛡️ 已开启安全模式（全部模块已静音），Antigravity 已恢复原生外观，可随时重新勾选启用';
+  lastWallpaperSig = '';
+  await refresh(false);
+});
+
 document.getElementById('btnQuickReveal').onclick = async () => {
   const raw = document.getElementById('quickPath').value.trim();
   if (!raw) return;
@@ -505,6 +754,86 @@ document.getElementById('btnClearReveals').onclick = async () => {
   lastWallpaperSig = '';
   await refresh(false);
 };
+
+// Modular DIY & Plugin Conflict Detection actions
+document.getElementById('btnEnableAppearance')?.addEventListener('click', async () => {
+  await post('/api/modules/apply', { patch: { appearanceEnabled: true } });
+  lastWallpaperSig = '';
+  await refresh(false);
+});
+
+document.getElementById('btnRescanConflicts')?.addEventListener('click', async () => {
+  const msg = document.getElementById('cfActionMsg');
+  const btn = document.getElementById('btnRescanConflicts');
+  if (btn) btn.disabled = true;
+  if (msg) msg.textContent = '正在扫描已安装插件与页面实时 DOM 注入...';
+  try {
+    const res = await post('/api/conflicts', { force: true });
+    if (res?.conflicts && latestData) {
+      latestData.conflicts = res.conflicts;
+      latestData.settings = res.settings || latestData.settings;
+      renderConflictsAndModules(latestData);
+    }
+    const n = res?.conflicts?.summary?.activeConflicts || 0;
+    if (msg) msg.textContent = n > 0
+      ? ('扫描完成：发现 ' + n + ' 项活跃冲突，可点击上方按钮一键避让')
+      : '✓ 扫描完成：当前无活跃插件冲突';
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+});
+
+document.getElementById('btnAvoidAllConflicts')?.addEventListener('click', async () => {
+  const msg = document.getElementById('cfActionMsg');
+  if (msg) msg.textContent = '正在自动禁用冲突模块...';
+  const res = await post('/api/conflicts/avoid-all', {});
+  if (res?.conflicts && latestData) {
+    latestData.conflicts = res.conflicts;
+    latestData.settings = res.settings || latestData.settings;
+    renderConflictsAndModules(latestData);
+  }
+  if (msg) msg.textContent = res?.disabledCount > 0
+    ? ('✓ 已自动禁用 ' + res.disabledCount + ' 项冲突模块，所有活跃冲突已安全避让！')
+    : '✓ 当前没有需要处理的活跃冲突';
+  lastWallpaperSig = '';
+  await refresh(false);
+});
+
+document.getElementById('btnOpenWizardModal')?.addEventListener('click', async () => {
+  const msg = document.getElementById('cfActionMsg');
+  const res = await post('/api/wizard/open', { step: 1 });
+  if (msg) msg.textContent = res?.ok ? '✓ 已在 Antigravity 主界面弹出欢迎与模块 DIY 向导' : '未连接到主界面（请确认 Antigravity 已开启调试端口）';
+});
+
+for (const btn of document.querySelectorAll('#modProfileBtns .f-pill')) {
+  btn.onclick = async () => {
+    const pid = btn.dataset.mprof;
+    const msg = document.getElementById('cfActionMsg');
+    let patch = {};
+    if (pid === 'smart-avoid') {
+      const mods = latestData?.modules || [];
+      for (const m of mods) patch[m.settingKey] = true;
+      const items = latestData?.conflicts?.conflicts || [];
+      for (const c of items) {
+        if (c.sourceEnabled && (c.severity === 'high' || c.severity === 'medium')) {
+          patch[c.settingKey] = false;
+        }
+      }
+    } else {
+      const prof = (latestData?.moduleProfiles || []).find(p => p.id === pid);
+      if (prof?.patch) patch = { ...prof.patch };
+    }
+    const res = await post('/api/modules/apply', { patch, completeOnboarding: true });
+    if (res?.conflicts && latestData) {
+      latestData.conflicts = res.conflicts;
+      latestData.settings = res.settings || latestData.settings;
+      renderConflictsAndModules(latestData);
+    }
+    if (msg) msg.textContent = '✓ 已应用模块组合方案并实时生效';
+    lastWallpaperSig = '';
+    await refresh(false);
+  };
+}
 
 refresh(true);
 setInterval(() => refresh(false), 3000);

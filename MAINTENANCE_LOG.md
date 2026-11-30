@@ -1,5 +1,30 @@
 # Maintenance Log — haoan33.agy-beautify
 
+## [v2.0.2] - 2026-11-30 21:20
+
+### Summary
+- 同步上游 `hongyanmo/agy-beautify`（`v2.0.0` + `v2.0.1` 热修，MIT License）全部核心特性至 `haoan33.agy-beautify` `v2.0.2`：
+  - 新增 10 项全模块化 DIY 独立开关与 3 步首次欢迎向导（含一键安全模式、模块预设组合）；
+  - 新增三层插件冲突检测中心（静态插件扫描 + 实时页面 DOM 探针 + 官方客户端 `app.asar` 版本状态识别 + 停用/卸载插件内存残留一键清理），并兼容扫描 AGY Dock 同级 `plugins/` 目录内的插件；
+  - 新增全屏监控台「调用明细」面板（每次请求的模型、供应商、估算成本、输出速率 `tok/s`、首字延迟 `TTFT` 及 `P95` 统计）、运行中实时思维链与心跳脉冲，以及异步子智能体与排队消息场景防重复 `/compact` 保护（Fixes #4 / #6）；
+  - 优化 `telemetry.mjs` 仪表盘统计为非阻塞异步分片读取（`getUsageDashboardAsync`），确保插件启动和扫码本地对话库期间 `/health` 端点稳定在 `1.2s` 内响应；修复 `agy-dock-entry.mjs` `--stop`/`--status` 在 Windows 下退出句柄竞争问题。
+- 严格遵守 AGY Dock 托管规范：剥离上游新增的自卸载脚本（`performSafeUninstall`）、免 TUN 代理与快捷方式接管（`proxy_bridge.mjs` / `setup_notun.mjs`）及内置更新器（`updater.mjs`）；将 `conflict_detector.mjs` 所需的客户端可执行路径探测改为本地只读实现，并同步更新内置设置页 `settings.html` 与打包校验脚本 `scripts/package.py`。
+
+### Files Changed
+- `agy-plugin.json`、`package.json`、`agy-dock-entry.mjs`、`README.md`、`README_EN.md`、`plugin.json`、`skills/agy-beautify/SKILL.md` — 版本号同步升级至 `2.0.2`，更新功能描述、适配说明及 `--stop`/`--status` 干净退出逻辑。
+- `settings.html` — 新增 `appearanceEnabled`（外观总开关）、`showLiveThoughtChain`（实时思维链）、`contextCompactEnabled`（压缩总开关）及「安全模式（全关）」按钮。
+- `scripts/package.py` — 将 `conflict_detector.mjs` 加入打包与 ZIP 完整性校验清单，构建产物 `dist/haoan33.agy-beautify-v2.0.2.zip`（`18` 个文件，`204208` 字节）。
+- `sidecars/beautify_hub/conflict_detector.mjs` — 新增冲突检测与官方版本探测模块（移除对 `proxy_bridge.mjs` 的依赖，支持跨盘符路径及 AGY Dock 同级插件目录扫描）。
+- `sidecars/beautify_hub/telemetry.mjs`、`sidecars/beautify_hub/server.mjs`、`sidecars/beautify_hub/settings.mjs`、`sidecars/beautify_hub/path_utils.mjs`、`sidecars/beautify_hub/injector.mjs`、`sidecars/beautify_hub/ui_html.mjs`、`sidecars/beautify_hub/ui_script.mjs` — 合并上游 `v2.0.1` 全部功能与修复，保留 AGY Dock `cdpPort`/`hub_*.json` 接入和根目录 `settings.json` 持久化，移除免 TUN/更新器/自卸载入口，并新增 `getUsageDashboardAsync`。
+- `sidecars/beautify_hub/beautify.test.mjs`、`test/agy-dock.test.mjs` — 合并 `v2.0.1` 回归测试并隔离守护进程生命周期测试环境变量。
+
+### Verification
+- `Get-ChildItem -Path agy-dock-entry.mjs, sidecars\beautify_hub\*.mjs, test\*.mjs | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }; Write-Output "SYNTAX_OK"` -> `SYNTAX_OK`。
+- `node --test sidecars/beautify_hub/beautify.test.mjs test/agy-dock.test.mjs` -> `20/20` 全部通过（0 失败）。
+- `python scripts/package.py` -> `[OK] haoan33.agy-beautify-v2.0.2.zip | v2.0.2 | files=18 | size=204208 | sha256=7d807d05a2596ab10935954866db726f50062dcb09ef90e8def348d60bdd0f94`。
+- `node "D:\Documents\codex\agy plugins mannager\scripts\scan-plugin.mjs" "dist\haoan33.agy-beautify-v2.0.2.zip" --json` -> `riskLevel: "none"`，`blocked: false`，`findings: []`，`scannedFiles: 13`。
+- 未验证项说明：未在真实运行中的 Antigravity 主窗口内做界面注入端到端目视验收，页面注入行为通过单元测试与守护进程生命周期测试验证。
+
 ## [v1.7.1] - 2026-11-29 21:21
 
 ### Summary

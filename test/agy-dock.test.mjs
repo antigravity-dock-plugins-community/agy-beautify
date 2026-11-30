@@ -29,8 +29,11 @@ test('manifest, package.json and settings.html conform to AGY Dock specification
   assert.match(manifest.author, /hongyanmo/);
   assert.match(manifest.processMatch, /haoan33\.agy-beautify\\agy-dock-entry\.mjs/);
 
-  // settings.html must be self-contained (zero external CDN links)
+  // settings.html must be self-contained (zero external CDN links) and expose v2.0.2 module toggles
   assert.ok(settingsHtml.includes('window.AGYPluginSettings'));
+  assert.ok(settingsHtml.includes('appearanceEnabled'));
+  assert.ok(settingsHtml.includes('showLiveThoughtChain'));
+  assert.ok(settingsHtml.includes('contextCompactEnabled'));
   assert.equal(/https?:\/\/[^\s'"]+\.(?:js|css)\b/i.test(settingsHtml), false);
 
   // Prohibited standalone files must not exist
@@ -90,9 +93,16 @@ test('discoverLiveHubEndpoints finds valid live hub metadata', () => {
 });
 
 test('agy-dock-entry daemon lifecycle: start, health, idempotent attach, status, and stop', async () => {
-  // Use a dedicated test port so we never interfere with any installed instance
+  // Use a dedicated test port and isolated APPDATA/HOME so we never interfere with any live Antigravity instance
   const testPort = 19412;
-  const env = { ...process.env, AGY_BEAUTIFY_PORT: String(testPort) };
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-dock-life-'));
+  const env = {
+    ...process.env,
+    AGY_BEAUTIFY_PORT: String(testPort),
+    APPDATA: fakeHome,
+    HOME: fakeHome,
+    XDG_CONFIG_HOME: fakeHome,
+  };
 
   // Clean slate if an abandoned test pid file exists
   const hadPidBefore = fs.existsSync(PID_FILE);
@@ -144,5 +154,6 @@ test('agy-dock-entry daemon lifecycle: start, health, idempotent attach, status,
     if (fs.existsSync(PID_FILE)) {
       try { fs.unlinkSync(PID_FILE); } catch {}
     }
+    fs.rmSync(fakeHome, { recursive: true, force: true });
   }
 });

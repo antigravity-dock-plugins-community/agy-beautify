@@ -19,7 +19,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PID_FILE = path.join(__dirname, 'agy-dock.pid.json');
 const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
 const PLUGIN_ID = PKG.name || 'haoan33.agy-beautify';
-const VERSION = PKG.version || '1.7.1';
+const VERSION = PKG.version || '2.0.2';
 const PREFERRED_PORT = Number(process.env.AGY_BEAUTIFY_PORT || 12412);
 
 export function parseArgs(argv) {
@@ -73,15 +73,20 @@ function isPidAlive(pid) {
 
 async function fetchHealth(port) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 1200);
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/health`, {
-      signal: AbortSignal.timeout(1200),
-    });
-    if (!res.ok) return null;
+    const res = await fetch(`http://127.0.0.1:${port}/health`, { signal: ac.signal });
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      return null;
+    }
     const data = await res.json();
     return data?.service === PLUGIN_ID ? data : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -91,10 +96,11 @@ async function handleStatus() {
   const health = await fetchHealth(targetPort);
   if (!health) {
     console.error(`[${PLUGIN_ID}] service is not running`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   console.log(JSON.stringify(health));
-  process.exit(0);
+  process.exitCode = 0;
 }
 
 async function handleStop() {
@@ -105,6 +111,8 @@ async function handleStop() {
 
   const health = await fetchHealth(targetPort);
   if (health && token) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 4000);
     try {
       const res = await fetch(`http://127.0.0.1:${targetPort}/api/shutdown`, {
         method: 'POST',
@@ -113,21 +121,24 @@ async function handleStop() {
           'Content-Type': 'application/json',
         },
         body: '{}',
-        signal: AbortSignal.timeout(4000),
+        signal: ac.signal,
       });
+      await res.body?.cancel().catch(() => {});
       if (res.ok && pid > 0) {
         for (let i = 0; i < 24; i += 1) {
           if (!isPidAlive(pid)) break;
           await new Promise(r => setTimeout(r, 150));
         }
       }
-    } catch {}
+    } catch {} finally {
+      clearTimeout(timer);
+    }
   }
 
   if (!pid || !isPidAlive(pid)) {
     removeFileQuiet(PID_FILE);
   }
-  process.exit(0);
+  process.exitCode = 0;
 }
 
 async function handleDaemon(cdpPortFlag) {
