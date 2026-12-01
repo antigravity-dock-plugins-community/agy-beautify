@@ -45,7 +45,7 @@ INCLUDE_HUB_FILES = {
     "ui_script.mjs",
 }
 
-INCLUDE_ASSETS = {"logo.svg"}
+INCLUDE_ASSETS = {"logo.svg", "wallpapers/cyberpunk-neon-city.jpg"}
 
 
 def verify_zip(zip_path: Path) -> dict[str, object]:
@@ -60,6 +60,7 @@ def verify_zip(zip_path: Path) -> dict[str, object]:
             "agy-dock-entry.mjs",
             "settings.html",
             "LICENSE",
+            "assets/wallpapers/cyberpunk-neon-city.jpg",
             "sidecars/beautify_hub/conflict_detector.mjs",
         ):
             if required not in names:

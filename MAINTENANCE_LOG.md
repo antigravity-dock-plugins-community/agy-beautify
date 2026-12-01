@@ -1,5 +1,30 @@
 # Maintenance Log — haoan33.agy-beautify
 
+## [v2.1.1] - 2026-12-02 01:00
+
+### Summary
+- 同步上游 `hongyanmo/agy-beautify` `v2.1.0`（MIT License）核心功能与修复至 AGY Dock 托管版 `v2.1.1`：
+  - **氛围主题与高清壁纸（6 套预设）**：同步 `⚡ 赛博霓虹 · 夜城`（含新增内置壁纸 `assets/wallpapers/cyberpunk-neon-city.jpg`）与 `🌿 森屿自然 · 浅色` 两套氛围预设与专属配色，移除旧版像素掌机与极简磨砂（旧设置自动平滑迁移），并同步更新独立设置页 `settings.html` 与打包清单 `scripts/package.py`；
+  - **8 档主题排版字体包**：支持跟随氛围自动配对、原生默认、赛博机甲、森屿人文、霞鹜文楷、书卷衬线、极客等宽与自定义字体清洗，同步在 `settings.html` 开放字体选择器；
+  - **Issue #8 输出速率统计修复**：`telemetry.mjs` 引入 `computeDecodeSpeed()` 排除 TTFT、过滤 `<50 tok` 或 `<0.35s` 短步工具调用与 `>800 tok/s` 缓冲突刺，按有效输出加权计算各模型纯解码 `tok/s` 与 `cacheHitPct`；
+  - **Linux 与本地环回通信加固**：引入 `loopback_fetch.mjs`（绕过 `HTTP_PROXY` / `NODE_USE_ENV_PROXY=1` 与 Undici `BAD_PORTS`）、`/proc` 进程树 CDP 端口发现及 `$TERMINAL` 优先启动。
+- **AGY Dock 安全与托管裁剪**：依据插件安全扫描与生命周期隔离规范，继续剥离不兼容的外部 CLI 子代理编排（`ext_subagent.mjs`、`hooks.json`、`hooks/`、`mcp_config.json`、`mcp/`，强制 `extSubagentEnabled: false`）、免 TUN 代理接管（`proxy_bridge.mjs`）、内置自更新器（`updater.mjs`）及独立自卸载模块，并将外部安全扫描确认保持 `blocked: false`（仅 `low` 级字体样式表外链提示：`fonts.googleapis.com`、`cdn.jsdelivr.net`）。
+- 保留 AGY Dock 专属生命周期扩展：`agy-plugin.json`、`agy-dock-entry.mjs`、`daemon/hub_*.json` 配额发现、`getUsageDashboardAsync()` 异步分片与 `v2.0.3` 欢迎向导零报错关闭修复。
+- 版本号同步升级 `2.0.3` -> `2.1.1`。
+
+### Files Changed
+- `agy-plugin.json`、`package.json`、`agy-dock-entry.mjs`、`plugin.json`、`README.md` — 同步 `v2.1.0` 更新说明、作者归属与版本号 `2.1.1`。
+- `settings.html` — 新增 `cyberpunk-neon-city` / `organic-biophilic-grove` 内置壁纸、6 套氛围预设及 `themeFont` 主题字体包选项。
+- `scripts/package.py` — 补充打包 `assets/wallpapers/cyberpunk-neon-city.jpg` 并纳入 ZIP 校验清单，生成 `dist/haoan33.agy-beautify-v2.1.1.zip`（19 个文件，454,517 字节）。
+- `sidecars/beautify_hub/telemetry.mjs`、`settings.mjs`、`injector.mjs`、`server.mjs`、`ui_html.mjs`、`ui_script.mjs`、`loopback_fetch.mjs`、`path_utils.mjs`、`conflict_detector.mjs`、`assets/wallpapers/cyberpunk-neon-city.jpg` — 合并 `v2.1.0` 核心功能与加固，移除受限/托管冲突模块，保留 AGY Dock `cdpPort`/`hub_*.json`/`settings.json` 与异步仪表盘逻辑。
+- `sidecars/beautify_hub/beautify.test.mjs` — 合并 `v2.1.0` 氛围预设、字体包、Linux 加固与 Issue #8 纯解码速率回归测试（移除已裁剪的 `ext_subagent`/`proxy_bridge`/`updater` 测试）。
+
+### Verification
+- `node --check` 全部 `.mjs` 文件 -> `0` 错误。
+- `node --test sidecars/beautify_hub/beautify.test.mjs test/agy-dock.test.mjs` -> `25/25` 全部通过（0 失败，0 跳过）。
+- `python scripts/package.py` -> `[OK] haoan33.agy-beautify-v2.1.1.zip | v2.1.1 | files=19 | size=454517 | sha256=31a505c20d24de1e6d53f98d5576e761f8edcb6597704b99e3e72cf11e3343af`。
+- `node "D:\Documents\codex\agy plugins mannager\scripts\scan-plugin.mjs" "dist\haoan33.agy-beautify-v2.1.1.zip" --json` -> `riskLevel: "low"`，`blocked: false`，`externalDomains: ["fonts.googleapis.com", "cdn.jsdelivr.net"]`（仅主题字体 CSS 外链），`findings: 2`，`scannedFiles: 13`。
+
 ## [v2.0.3] - 2026-11-30 22:16
 
 ### Summary

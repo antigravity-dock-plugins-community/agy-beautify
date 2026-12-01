@@ -279,9 +279,23 @@
             <option value="deep-ocean-glass">深海流光 · 深色</option>
             <option value="gemini-aurora">Gemini 星云 · 深色</option>
             <option value="midnight-grid">午夜极客 · 深色</option>
+            <option value="cyberpunk-neon-city">赛博霓虹 · 夜城</option>
             <option value="liquid-prism-light">液态棱镜 · 浅色</option>
             <option value="sakura-mist-light">晨曦云霞 · 浅色</option>
+            <option value="organic-biophilic-grove">森屿自然 · 浅色</option>
             <option value="none">纯净无壁纸</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="lbl" for="themeFont">主题排版字体</label>
+          <select id="themeFont">
+            <option value="auto">跟随氛围主题自动配对</option>
+            <option value="native">Antigravity 原生默认</option>
+            <option value="cyberpunk">赛博机甲 (Orbitron / 黄油)</option>
+            <option value="organic-biophilic">森屿人文 (Garamond / 文楷)</option>
+            <option value="wenkai">霞鹜文楷屏幕体</option>
+            <option value="editorial">书卷衬线 (Noto Serif)</option>
+            <option value="mono">极客等宽 (JetBrains Mono)</option>
           </select>
         </div>
         <div class="field">
@@ -463,6 +477,8 @@
         revealShowCopyActions: true,
         revealShowTerminal: true,
         themeMode: 'dark',
+        themeSkin: 'default',
+        themeFont: 'auto',
         glassStyle: 'liquid',
         glassStrength: 0.78,
         readingSurface: true,
@@ -486,7 +502,7 @@
           name: '🌌 深海液态 · 暗夜',
           desc: '深海流光 + 暗夜液态玻璃',
           patch: {
-            themeMode: 'dark', glassStyle: 'liquid', glassStrength: 0.84, readingSurface: true,
+            themeMode: 'dark', themeSkin: 'default', glassStyle: 'liquid', glassStrength: 0.84, readingSurface: true,
             wallpaperId: 'deep-ocean-glass', wallpaperOpacity: 0.95, wallpaperBlur: 0,
             wallpaperScrim: 0.36, wallpaperGlass: true, wallpaperPosition: 'center',
             wallpaperBrightness: 0.96, wallpaperSaturation: 1.12
@@ -497,7 +513,7 @@
           name: '💧 液态琉璃 · 浅色',
           desc: '苹果风浅色液态棱镜',
           patch: {
-            themeMode: 'light', glassStyle: 'liquid', glassStrength: 0.84, readingSurface: true,
+            themeMode: 'light', themeSkin: 'default', glassStyle: 'liquid', glassStrength: 0.84, readingSurface: true,
             wallpaperId: 'liquid-prism-light', wallpaperOpacity: 0.96, wallpaperBlur: 0,
             wallpaperScrim: 0.22, wallpaperGlass: true, wallpaperPosition: 'center',
             wallpaperBrightness: 1.02, wallpaperSaturation: 1.12
@@ -508,20 +524,32 @@
           name: '✦ Gemini 星云 · 深空',
           desc: '蓝紫星云极光配色',
           patch: {
-            themeMode: 'dark', glassStyle: 'liquid', glassStrength: 0.82, readingSurface: true,
+            themeMode: 'dark', themeSkin: 'default', glassStyle: 'liquid', glassStrength: 0.82, readingSurface: true,
             wallpaperId: 'gemini-aurora', wallpaperOpacity: 0.96, wallpaperBlur: 0,
             wallpaperScrim: 0.38, wallpaperGlass: true, wallpaperPosition: 'center',
             wallpaperBrightness: 0.98, wallpaperSaturation: 1.12
           }
         },
         {
-          id: 'focus-minimal',
-          name: '🧊 极简磨砂 · 专注',
-          desc: '柔和低干扰磨砂质感',
+          id: 'cyberpunk-night',
+          name: '⚡ 赛博霓虹 · 夜城',
+          desc: '霓虹雨夜轻轨 + 终端质感',
           patch: {
-            themeMode: 'auto', glassStyle: 'frosted', glassStrength: 0.65, readingSurface: true,
-            wallpaperBlur: 6, wallpaperScrim: 0.6, wallpaperGlass: true,
-            wallpaperBrightness: 0.96, wallpaperSaturation: 0.95
+            themeMode: 'dark', themeSkin: 'cyberpunk', glassStyle: 'liquid', glassStrength: 0.76, readingSurface: true,
+            wallpaperId: 'cyberpunk-neon-city', wallpaperOpacity: 0.96, wallpaperBlur: 0,
+            wallpaperScrim: 0.34, wallpaperGlass: true, wallpaperPosition: 'center',
+            wallpaperBrightness: 0.96, wallpaperSaturation: 1.16
+          }
+        },
+        {
+          id: 'organic-biophilic',
+          name: '🌿 森屿自然 · 浅色',
+          desc: '暖米亚麻 + 鼠尾草绿护眼',
+          patch: {
+            themeMode: 'light', themeSkin: 'organic-biophilic', glassStyle: 'frosted', glassStrength: 0.72, readingSurface: true,
+            wallpaperId: 'organic-biophilic-grove', wallpaperOpacity: 0.98, wallpaperBlur: 0,
+            wallpaperScrim: 0.14, wallpaperGlass: true, wallpaperPosition: 'center',
+            wallpaperBrightness: 1.02, wallpaperSaturation: 1.06
           }
         },
         {
@@ -529,7 +557,7 @@
           name: '📄 纯净原生',
           desc: '关闭壁纸与玻璃，只保留工具',
           patch: {
-            themeMode: 'auto', glassStyle: 'solid', wallpaperId: 'none',
+            themeMode: 'auto', themeSkin: 'default', glassStyle: 'solid', wallpaperId: 'none',
             wallpaperGlass: false, readingSurface: false
           }
         }
@@ -591,6 +619,7 @@
         $('themeMode').value = currentSettings.themeMode || 'dark';
         $('glassStyle').value = currentSettings.glassStyle || 'liquid';
         $('wallpaperId').value = currentSettings.wallpaperId || 'deep-ocean-glass';
+        $('themeFont').value = currentSettings.themeFont || 'auto';
         $('compactCapsule').value = currentSettings.compactCapsule || 'auto';
 
         const gs = Math.round((Number(currentSettings.glassStrength ?? 0.78)) * 100);
@@ -620,6 +649,7 @@
           glassStyle,
           wallpaperGlass: glassStyle !== 'solid',
           wallpaperId: $('wallpaperId').value,
+          themeFont: $('themeFont').value,
           compactCapsule: $('compactCapsule').value,
           glassStrength: Number($('glassStrength').value) / 100,
           wallpaperScrim: Number($('wallpaperScrim').value) / 100,
@@ -640,7 +670,7 @@
         await bridge.save(currentSettings, { restartIfRunning: true, silent: false });
       }
 
-      for (const id of ['themeMode', 'glassStyle', 'wallpaperId', 'compactCapsule']) {
+      for (const id of ['themeMode', 'glassStyle', 'wallpaperId', 'themeFont', 'compactCapsule']) {
         $(id).addEventListener('change', () => {
           currentSettings = collectForm(true);
           renderPresets();

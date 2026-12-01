@@ -4,11 +4,14 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanPluginConflicts } from './conflict_detector.mjs';
 import { startBeautifyInjector } from './injector.mjs';
+import { ensureLoopbackNoProxy } from './loopback_fetch.mjs';
 import { previewOfficeFile, statOfficeFile } from './office_preview.mjs';
 import { openTargetWithDefaultApp, openTerminalInFolder, revealInFileManager } from './path_utils.mjs';
 import {
   createSettingsStore,
   deleteCustomWallpaper,
+  FONT_PRESETS,
+  getConfigDir,
   getPresetPatch,
   importWallpaperFromLocalPath,
   listWallpapers,
@@ -38,14 +41,18 @@ function installEpipeGuard(proc = process) {
 }
 
 export function getProductRoots(dataDir) {
+  const defaults = ['antigravity', 'antigravity-ide', 'antigravity-cli'].map(p => join(homedir(), '.gemini', p));
+  const out = [];
+  const push = d => { if (d && !out.includes(d)) out.push(d); };
   if (dataDir) {
     const root = resolve(dataDir);
     for (let dir = root; dir !== dirname(dir); dir = dirname(dir)) {
-      if (basename(dir) === 'sidecar_data') return [dirname(dir)];
+      if (basename(dir) === 'sidecar_data') { push(dirname(dir)); break; }
     }
-    return [root];
+    push(root);
   }
-  return ['antigravity', 'antigravity-ide', 'antigravity-cli'].map(p => join(homedir(), '.gemini', p));
+  for (const d of defaults) push(d);
+  return out;
 }
 
 const RESIDUE_TARGET_TO_MODULE = {
@@ -476,6 +483,7 @@ const isMain = (() => {
 
 if (isMain) {
   installEpipeGuard();
+  ensureLoopbackNoProxy();
   const runtime = createBeautifyRuntime();
   const {
     injector,
@@ -531,16 +539,20 @@ if (isMain) {
       return {
         ...runtime.getLastStatus(),
         cdpState: injector.status(),
+        cdpError: injector.lastError?.() || '',
         attachedCount: injector.attachedPages(),
         settings: settingsStore.read(),
         wallpapers,
         presets: PRESETS.map(({ id, name, desc, icon }) => ({ id, name, desc, icon })),
+        fontPresets: FONT_PRESETS,
         modules: MODULES_CATALOG,
         moduleProfiles: MODULE_PROFILES,
         context: telemetryEngine.getConversationMetrics(convId),
         quotas: await telemetryEngine.fetchQuota({ productRoots }),
         usage: data?.includeUsage ? readUsageCached(false) : null,
         conflicts: readConflictsCached(Boolean(data?.forceConflicts || diskChanged)),
+        extSubagent: null,
+        taskMonitor: null,
       };
     }, 'POST');
 
@@ -603,9 +615,9 @@ if (isMain) {
       if (!('activePreset' in patch)) patch.activePreset = 'custom';
       if ('themeMode' in patch && !('wallpaperId' in patch)) {
         const curWp = settingsStore.read().wallpaperId;
-        if (patch.themeMode === 'light' && ['deep-ocean-glass', 'gemini-aurora', 'midnight-grid'].includes(curWp)) {
+        if (patch.themeMode === 'light' && ['deep-ocean-glass', 'gemini-aurora', 'midnight-grid', 'cyberpunk-neon-city'].includes(curWp)) {
           patch.wallpaperId = 'liquid-prism-light';
-        } else if (patch.themeMode === 'dark' && ['liquid-prism-light', 'sakura-mist-light'].includes(curWp)) {
+        } else if (patch.themeMode === 'dark' && ['liquid-prism-light', 'sakura-mist-light', 'organic-biophilic-grove'].includes(curWp)) {
           patch.wallpaperId = 'deep-ocean-glass';
         }
       }
@@ -675,7 +687,9 @@ if (isMain) {
     if (stopping) return;
     stopping = true;
     console.log('[agy-beautify] stopping:', reason);
-    try { await injector.stop(); }
+    try {
+      await injector.stop();
+    }
     finally { process.exit(0); }
   };
 

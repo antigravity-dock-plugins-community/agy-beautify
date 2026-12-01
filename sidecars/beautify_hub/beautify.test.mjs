@@ -7,11 +7,14 @@ import { deflateRawSync } from 'node:zlib';
 import { detectOfficialAntigravityVersion, readPackageVersionFromAsar, scanPluginConflicts } from './conflict_detector.mjs';
 import { translateUiText } from './i18n_dict.mjs';
 import {
+  discoverLinuxProcCdpHints,
   evaluateAutoCompactGuard,
   inspectQueuedItemIsCompact,
   isForeignThemeStyle,
+  resolveDevToolsPortCandidates,
   resolveDevToolsPortFile,
 } from './injector.mjs';
+import { ensureLoopbackNoProxy, loopbackFetch } from './loopback_fetch.mjs';
 import { isOfficePreviewable, previewOfficeFile, statOfficeFile } from './office_preview.mjs';
 import {
   buildExplorerSelectArgs,
@@ -25,6 +28,7 @@ import {
   createSettingsStore,
   DEFAULT_SETTINGS,
   deleteCustomWallpaper,
+  FONT_PRESETS,
   getPresetPatch,
   importWallpaperFromLocalPath,
   listWallpapers,
@@ -32,10 +36,14 @@ import {
   MODULES_CATALOG,
   ONBOARDING_VERSION,
   PRESETS,
+  resolveEffectiveFontKey,
   resolveWallpaperDataUri,
+  sanitizeCustomFontFamily,
   saveCustomWallpaper,
 } from './settings.mjs';
 import {
+  classifyToolCategory,
+  computeDecodeSpeed,
   createTelemetryEngine,
   detectModelProvider,
   estimatePostCompactContext,
@@ -46,6 +54,7 @@ import {
   normalizeModelFamily,
   parseQuotaGroups,
 } from './telemetry.mjs';
+import { createSidebarHtml } from './ui_html.mjs';
 import { createSidebarScript } from './ui_script.mjs';
 
 test('i18n dictionary translates exact and patterned Antigravity UI strings', () => {
@@ -1025,7 +1034,8 @@ test('telemetry exposes per-request recentRequests with timestamps, TTFT, speed,
     assert.equal(r0.app, 'Antigravity');
     assert.equal(r0.provider, 'Anthropic');
     assert.equal(r0.ttft, 4.2);
-    assert.equal(r0.speed, 80);
+    assert.equal(r0.speed, 137.9);
+    assert.equal(r0.e2eSpeed, 80);
     assert.equal(r1.idx, 1);
     assert.equal(r1.provider, 'Google');
     assert.equal(r1.ttft, 20.4);
@@ -1179,6 +1189,232 @@ test('Issue #6 regression: live DOM style probe ignores Antigravity native home-
     assert.equal(revHit.canCleanupResidue, true);
     assert.equal(revHit.cleanupTarget, 'reveal');
     assert.match(revHit.sourceName, /残留/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('atmosphere presets include Cyberpunk (#41) and Organic Biophilic (#42), remove Pixel Art / Minimal Frost, and migrate legacy settings', () => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-themes-'));
+  try {
+    const ids = new Set(PRESETS.map(p => p.id));
+    assert.equal(ids.has('cyberpunk-night'), true);
+    assert.equal(ids.has('organic-biophilic'), true);
+    assert.equal(ids.has('pixel-art-retro'), false);
+    assert.equal(ids.has('focus-minimal'), false);
+
+    const wps = listWallpapers(join(root, 'empty-wps'));
+    assert.equal(wps.some(w => w.id === 'pixel-art-gameboy'), false);
+    for (const [presetId, expectedSkin, expectedWp, expectedMode, expectedPrefix] of [
+      ['cyberpunk-night', 'cyberpunk', 'cyberpunk-neon-city', 'dark', 'data:image/jpeg;base64,'],
+      ['organic-biophilic', 'organic-biophilic', 'organic-biophilic-grove', 'light', 'data:image/svg+xml;base64,'],
+    ]) {
+      const patch = getPresetPatch(presetId);
+      assert.ok(patch, `missing preset patch for ${presetId}`);
+      assert.equal(patch.themeSkin, expectedSkin);
+      assert.equal(patch.wallpaperId, expectedWp);
+      assert.equal(patch.themeMode, expectedMode);
+      assert.equal(wps.some(w => w.id === expectedWp && w.builtin), true);
+      assert.ok(resolveWallpaperDataUri(expectedWp, join(root, 'empty-wps')).startsWith(expectedPrefix));
+    }
+
+    // Classic presets cleanly reset themeSkin to default
+    assert.equal(getPresetPatch('liquid-dark')?.themeSkin, 'default');
+    assert.equal(getPresetPatch('clean-native')?.themeSkin, 'default');
+
+    // Settings store persists valid themeSkin and gracefully migrates removed presets/wallpapers
+    const store = createSettingsStore(join(root, 'settings.json'));
+    store.update(getPresetPatch('cyberpunk-night'));
+    assert.equal(store.read().themeSkin, 'cyberpunk');
+    assert.equal(store.read().activePreset, 'cyberpunk-night');
+    store.update({ activePreset: 'pixel-art-retro', themeSkin: 'pixel-art', wallpaperId: 'pixel-art-gameboy', themeFont: 'pixel-art' });
+    assert.equal(store.read().activePreset, DEFAULT_SETTINGS.activePreset);
+    assert.equal(store.read().themeSkin, 'default');
+    assert.equal(store.read().wallpaperId, DEFAULT_SETTINGS.wallpaperId);
+    assert.equal(store.read().themeFont, 'auto');
+    store.update({ activePreset: 'focus-minimal' });
+    assert.equal(store.read().activePreset, DEFAULT_SETTINGS.activePreset);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('theme font presets, auto-matching per atmosphere skin, custom font sanitization & UI script syntax', () => {
+  assert.ok(FONT_PRESETS.length >= 8);
+  for (const id of ['auto', 'native', 'cyberpunk', 'organic-biophilic', 'wenkai', 'editorial', 'mono', 'custom']) {
+    assert.ok(FONT_PRESETS.some(f => f.id === id), `missing font preset: ${id}`);
+  }
+  assert.equal(FONT_PRESETS.some(f => f.id === 'pixel-art'), false);
+  assert.equal(DEFAULT_SETTINGS.themeFont, 'auto');
+  assert.equal(resolveEffectiveFontKey({ themeFont: 'auto', themeSkin: 'cyberpunk' }), 'cyberpunk');
+  assert.equal(resolveEffectiveFontKey({ themeFont: 'auto', themeSkin: 'organic-biophilic' }), 'organic-biophilic');
+  assert.equal(resolveEffectiveFontKey({ themeFont: 'auto', themeSkin: 'default' }), 'native');
+  assert.equal(resolveEffectiveFontKey({ themeFont: 'wenkai', themeSkin: 'cyberpunk' }), 'wenkai');
+  assert.equal(resolveEffectiveFontKey({ themeFont: 'native', themeSkin: 'cyberpunk' }), 'native');
+
+  assert.equal(sanitizeCustomFontFamily('Maple Mono; body { display:none }'), 'Maple Mono body display:none');
+  assert.equal(sanitizeCustomFontFamily('  霞鹜文楷  '), '霞鹜文楷');
+
+  const dir = mkdtempSync(join(tmpdir(), 'agy-font-test-'));
+  try {
+    const store = createSettingsStore(join(dir, 'settings.json'));
+    assert.equal(store.read().themeFont, 'auto');
+    const u1 = store.update({ themeFont: 'wenkai', customFontFamily: 'Maple Mono' });
+    assert.equal(u1.themeFont, 'wenkai');
+    assert.equal(u1.customFontFamily, 'Maple Mono');
+    const u2 = store.update({ themeFont: 'invalid-font-id' });
+    assert.equal(u2.themeFont, 'auto');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  const scriptSrc = createSidebarScript();
+  assert.doesNotThrow(() => new Function(scriptSrc));
+});
+
+test('Linux hardening: loopbackFetch proxy bypass, /proc CDP discovery, and $TERMINAL support', async () => {
+  // 1. loopbackFetch bypasses broken HTTP_PROXY + NODE_USE_ENV_PROXY=1
+  const http = await import('node:http');
+  const srv = http.createServer((req, res) => { res.end('LOOPBACK_OK'); });
+  await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
+  const prevProxy = process.env.HTTP_PROXY;
+  const prevUse = process.env.NODE_USE_ENV_PROXY;
+  const prevNoProxy = process.env.NO_PROXY;
+  try {
+    const port = srv.address().port;
+    process.env.HTTP_PROXY = 'http://127.0.0.1:19999';
+    process.env.NODE_USE_ENV_PROXY = '1';
+    process.env.NO_PROXY = '';
+    const r = await loopbackFetch(`http://127.0.0.1:${port}/ping`);
+    assert.equal(r.status, 200);
+    assert.equal(await r.text(), 'LOOPBACK_OK');
+    const np = ensureLoopbackNoProxy({});
+    assert.ok(np.includes('127.0.0.1') && np.includes('localhost') && np.includes('[::1]'));
+  } finally {
+    srv.close();
+    if (prevProxy === undefined) delete process.env.HTTP_PROXY; else process.env.HTTP_PROXY = prevProxy;
+    if (prevUse === undefined) delete process.env.NODE_USE_ENV_PROXY; else process.env.NODE_USE_ENV_PROXY = prevUse;
+    if (prevNoProxy === undefined) delete process.env.NO_PROXY; else process.env.NO_PROXY = prevNoProxy;
+  }
+
+  // 2. Linux /proc CDP discovery + multi-candidate newest-mtime sorting + $TERMINAL
+  const root = mkdtempSync(join(tmpdir(), 'agy-linux-hardening-'));
+  try {
+    const procDir = join(root, 'proc');
+    const p1 = join(procDir, '1234');
+    mkdirSync(p1, { recursive: true });
+    const customProfile = join(root, 'custom-agy-profile');
+    mkdirSync(customProfile, { recursive: true });
+    writeFileSync(join(customProfile, 'DevToolsActivePort'), '41234\n/devtools/browser/abc\n', 'utf8');
+    writeFileSync(
+      join(p1, 'cmdline'),
+      ['/opt/google/antigravity/antigravity', `--user-data-dir=${customProfile}`, '--remote-debugging-port=42222'].join('\0'),
+      'utf8',
+    );
+    const hints = discoverLinuxProcCdpHints({ procDir });
+    assert.deepEqual(hints.userDataDirs, [customProfile]);
+    assert.deepEqual(hints.directPorts, ['42222']);
+
+    const cands = resolveDevToolsPortCandidates({
+      platform: 'linux',
+      home: join(root, 'fakehome'),
+      env: { XDG_CONFIG_HOME: join(root, 'fakehome', '.config') },
+      procDir,
+    });
+    assert.equal(cands.files[0], join(customProfile, 'DevToolsActivePort'));
+    assert.deepEqual(cands.directPorts, ['42222']);
+
+    // $TERMINAL preference in buildLinuxTerminalCommand
+    const termCmd = buildLinuxTerminalCommand('/srv/demo', {
+      hasCommand: cmd => cmd === 'kitty' || cmd === 'gnome-terminal',
+      env: { TERMINAL: 'kitty' },
+    });
+    assert.equal(termCmd.command, 'kitty');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('Issue #8 output speed fix: pure decode speed excludes TTFT, filters short steps & buffered bursts, and computes weighted per-model speed', async () => {
+  // 1. High-TTFT moderate step MUST report pure streaming decode speed, NOT single-digit e2e speed!
+  const s1 = computeDecodeSpeed({ totalOut: 107, ttft: 13.34, streaming: 0.74 });
+  assert.equal(s1.speed, 144.6); // 107 / 0.74 = 144.59 (previously 107 / 14.08 = 7.6 tok/s!)
+  assert.equal(s1.e2eSpeed, 7.6);
+  assert.equal(s1.speedSkipReason, '');
+
+  // 2. Short steps (<50 tok or <0.35s streaming) are excluded from speed measurement
+  const shortTok = computeDecodeSpeed({ totalOut: 32, ttft: 8.5, streaming: 0.4 });
+  assert.equal(shortTok.speed, null);
+  assert.equal(shortTok.speedSkipReason, 'short_step');
+
+  const shortStream = computeDecodeSpeed({ totalOut: 120, ttft: 6.0, streaming: 0.12 });
+  assert.equal(shortStream.speed, null);
+  assert.equal(shortStream.speedSkipReason, 'short_step');
+
+  // 3. Server-buffered burst anomalies (>800 tok/s) are excluded instead of producing fake 1400 tok/s spikes
+  const burst = computeDecodeSpeed({ totalOut: 1317, ttft: 17.2, streaming: 0.94 });
+  assert.equal(burst.speed, null);
+  assert.equal(burst.speedSkipReason, 'buffered_burst');
+
+  // 4. End-to-end SQLite DB verification: weighted avgSpeed, per-model speed comparison, and live speedTokPerSec skipping trailing short steps
+  const { DatabaseSync } = await import('node:sqlite');
+  const root = mkdtempSync(join(tmpdir(), 'agy-speed-issue8-'));
+  const encodeVarint = n => {
+    const out = [];
+    let v = BigInt(n);
+    while (v >= 0x80n) { out.push(Number((v & 0x7fn) | 0x80n)); v >>= 7n; }
+    out.push(Number(v));
+    return Buffer.from(out);
+  };
+  const pbVarint = (fn, val) => Buffer.concat([encodeVarint((fn << 3) | 0), encodeVarint(val)]);
+  const pbBytes = (fn, buf) => {
+    const b = Buffer.isBuffer(buf) ? buf : Buffer.from(String(buf), 'utf8');
+    return Buffer.concat([encodeVarint((fn << 3) | 2), encodeVarint(b.length), b]);
+  };
+  const pbDur = sec => {
+    const whole = Math.floor(sec);
+    const nanos = Math.round((sec - whole) * 1e9);
+    return Buffer.concat([pbVarint(1, whole), pbVarint(2, nanos)]);
+  };
+  const makeGenRow = ({ model, out, ttft, stream }) => {
+    const usage = Buffer.concat([pbVarint(2, 1000), pbVarint(3, out), pbVarint(5, 8000), pbVarint(10, out)]);
+    const m1 = Buffer.concat([
+      pbBytes(4, usage),
+      pbBytes(11, pbDur(ttft)),
+      pbBytes(12, pbDur(stream)),
+      pbBytes(21, model),
+    ]);
+    return pbBytes(1, m1);
+  };
+
+  try {
+    const convDir = join(root, 'conversations');
+    mkdirSync(convDir, { recursive: true });
+    const db = new DatabaseSync(join(convDir, 'conv-speed-test.db'));
+    db.exec(`
+      CREATE TABLE steps (idx integer PRIMARY KEY, step_type integer NOT NULL DEFAULT 0, status integer NOT NULL DEFAULT 0, metadata blob, step_payload blob);
+      CREATE TABLE gen_metadata (idx integer PRIMARY KEY, data blob);
+    `);
+    // Row 1: Gemini 4 Neon substantial step -> 1500 tok / 10.0s = 150.0 tok/s (ttft 8s)
+    db.prepare('INSERT INTO gen_metadata (idx, data) VALUES (1, ?)').run(makeGenRow({ model: 'Gemini 4 Neon (XHigh)', out: 1500, ttft: 8.0, stream: 10.0 }));
+    // Row 2: Gemini 3.8 Flash substantial step -> 1000 tok / 3.0s = 333.3 tok/s (ttft 10s; old formula gave 76.9 tok/s!)
+    db.prepare('INSERT INTO gen_metadata (idx, data) VALUES (2, ?)').run(makeGenRow({ model: 'Gemini 3.8 Flash', out: 1000, ttft: 10.0, stream: 3.0 }));
+    // Row 3: Trailing tiny short tool-call step (35 tok, 0.2s stream, 12s ttft) -> MUST NOT overwrite live speedTokPerSec with 2.9 tok/s!
+    db.prepare('INSERT INTO gen_metadata (idx, data) VALUES (3, ?)').run(makeGenRow({ model: 'Gemini 4 Neon (XHigh)', out: 35, ttft: 12.0, stream: 0.2 }));
+    db.close();
+
+    const engine = createTelemetryEngine({ conversationDirs: [convDir] });
+    const metrics = engine.getConversationMetrics('conv-speed-test');
+    assert.equal(metrics.speedTokPerSec, 333.3); // Skipped row 3 short step!
+
+    const dash = engine.getUsageDashboard();
+    // Token-weighted decode speed across qualified rows (1500 + 1000) / (10.0 + 3.0) = 192.3 tok/s
+    assert.equal(dash.totals.all.avgSpeed, 192.3);
+    const neon = dash.totals.all.byModel.find(m => m.model === 'Gemini 4 Neon');
+    const flash = dash.totals.all.byModel.find(m => m.model === 'Gemini 3.8 Flash');
+    assert.equal(neon?.avgSpeed, 150);
+    assert.equal(flash?.avgSpeed, 333.3);
+    assert.ok(flash.avgSpeed > neon.avgSpeed, 'Flash must clearly rank faster than Neon horizontally');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
