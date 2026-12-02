@@ -19,7 +19,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PID_FILE = path.join(__dirname, 'agy-dock.pid.json');
 const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
 const PLUGIN_ID = PKG.name || 'haoan33.agy-beautify';
-const VERSION = PKG.version || '2.1.1';
+const VERSION = PKG.version || '2.1.2';
 const PREFERRED_PORT = Number(process.env.AGY_BEAUTIFY_PORT || 12412);
 
 export function parseArgs(argv) {

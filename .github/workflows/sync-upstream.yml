@@ -2,7 +2,7 @@ name: Sync Upstream AGY Beautify
 
 on:
   schedule:
-    - cron: '15 4 * * *' # 每天北京时间 12:15 自动检查一次上游新版
+    - cron: '7 15 * * *' # 每天北京时间 23:07 左右自动检查一次上游新版（避开整点/刻钟调度高峰）
   workflow_dispatch:
     inputs:
       target_tag:
@@ -102,11 +102,17 @@ jobs:
               sidecars/beautify_hub/proxy_bridge.mjs \
               sidecars/beautify_hub/setup_notun.mjs \
               sidecars/beautify_hub/updater.mjs \
-              sidecars/beautify_hub/sidecar.json; do
+              sidecars/beautify_hub/sidecar.json \
+              sidecars/beautify_hub/ext_subagent.mjs \
+              hooks.json \
+              hooks/ext_subagent_hook.mjs \
+              mcp_config.json \
+              mcp/dsh_mcp_server.mjs; do
               if [ -e "$banned" ]; then
                 git rm -f "$banned" >/dev/null 2>&1 || rm -f "$banned"
               fi
             done
+            rmdir hooks mcp 2>/dev/null || true
           fi
 
           TEST_STATUS="skipped"

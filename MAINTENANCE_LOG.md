@@ -1,5 +1,26 @@
 # Maintenance Log — haoan33.agy-beautify
 
+## [v2.1.2] - 2026-12-03 01:03
+
+### Summary
+- 依据最新 `PLUGIN_INTEGRATION.md` 插件接入规范完成合规升级并发布补丁版本 `2.1.2`（保留官方兼容 ID `haoan33.agy-beautify`）：
+  - **标准化分类字段 (`categories`)**：在 `agy-plugin.json` 中补齐 `"categories": ["ui", "monitor", "i18n", "docs"]`，并在 `scripts/package.py` 与 `test/agy-dock.test.mjs` 加入分类枚举校验；
+  - **独立社区仓库主页对齐**：将 `agy-plugin.json`、`package.json` 及 `settings.html` 中的托管仓库链接更新为 `https://github.com/antigravity-dock-plugins-community/agy-beautify`（继续保留原作者 `hongyanmo/agy-beautify` 署名与链接）；
+  - **打包校验与上游同步防护强化**：`scripts/package.py` 补充校验分发包不包含已禁止的独立模块（`updater.mjs` / `proxy_bridge.mjs` / `setup_notun.mjs` / `sidecar.json` / `ext_subagent.mjs` / `hooks.json` / `mcp_config.json`）；`.github/workflows/sync-upstream.yml` 将定时检查时间调整为每天北京时间 `23:07`（`7 15 * * *`，避开整点及每 5/15 分钟调度高峰），并补全禁用模块自动剥离清单；
+  - 版本号同步升级 `2.1.1` -> `2.1.2`（`package.json`、`agy-plugin.json`、`plugin.json`、`agy-dock-entry.mjs`、`README.md`）。
+
+### Files Changed
+- `agy-plugin.json`、`package.json`、`plugin.json`、`agy-dock-entry.mjs`、`README.md`、`settings.html` — 新增 `categories`、对齐 `antigravity-dock-plugins-community/agy-beautify` 仓库链接，版本号同步升级为 `2.1.2`。
+- `scripts/package.py` — 新增 `categories` 合法性校验与禁用独立文件拦截，生成 `dist/haoan33.agy-beautify-v2.1.2.zip`（19 个文件，454,587 字节）。
+- `test/agy-dock.test.mjs` — 新增 `categories`、`homepage` 与禁用模块清单断言。
+- `.github/workflows/sync-upstream.yml` — 将定时检查调整为每天北京时间 `23:07`（`7 15 * * *`），并补齐 `ext_subagent.mjs` / `hooks.json` / `mcp_config.json` 剥离列表。
+
+### Verification
+- `python -c "import yaml; yaml.safe_load(open('.github/workflows/sync-upstream.yml', encoding='utf-8'))"` -> YAML 语法校验通过。
+- `node --test sidecars/beautify_hub/beautify.test.mjs test/agy-dock.test.mjs` -> `25/25` 全部通过（0 失败，0 跳过）。
+- `python scripts/package.py` -> `[OK] haoan33.agy-beautify-v2.1.2.zip | v2.1.2 | files=19 | size=454587 | sha256=a5bd5c166aab4d19a7017b0a88847021cccc399113df68b2ba505c5048e6e13e`。
+- `node "D:\Documents\codex\agy plugins mannager\scripts\scan-plugin.mjs" "dist\haoan33.agy-beautify-v2.1.2.zip" --json` -> `riskLevel: "low"`，`blocked: false`，`externalDomains: ["fonts.googleapis.com", "cdn.jsdelivr.net"]`（仅主题字体样式表外链），`findings: 2`，`scannedFiles: 13`。
+
 ## [v2.1.1] - 2026-12-02 01:00
 
 ### Summary

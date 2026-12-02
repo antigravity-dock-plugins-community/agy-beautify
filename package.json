@@ -1,14 +1,14 @@
 {
   "name": "haoan33.agy-beautify",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "type": "module",
   "description": "AGY Dock managed edition of AGY Beautify (originally by hongyanmo)",
   "license": "MIT",
-  "homepage": "https://github.com/haoan33/agy-beautify",
+  "homepage": "https://github.com/antigravity-dock-plugins-community/agy-beautify",
   "repository": {
     "type": "git",
-    "url": "https://github.com/haoan33/agy-beautify.git"
+    "url": "https://github.com/antigravity-dock-plugins-community/agy-beautify.git"
   },
   "scripts": {
     "start": "node agy-dock-entry.mjs --daemon",

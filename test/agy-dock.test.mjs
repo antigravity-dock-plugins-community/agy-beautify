@@ -28,6 +28,8 @@ test('manifest, package.json and settings.html conform to AGY Dock specification
   assert.equal(manifest.command, 'node');
   assert.equal(manifest.hasSettings, true);
   assert.equal(manifest.settingsEntry, 'settings.html');
+  assert.deepEqual(manifest.categories, ['ui', 'monitor', 'i18n', 'docs']);
+  assert.equal(manifest.homepage, 'https://github.com/antigravity-dock-plugins-community/agy-beautify');
   assert.match(manifest.author, /hongyanmo/);
   assert.match(manifest.processMatch, /haoan33\.agy-beautify\\agy-dock-entry\.mjs/);
 
@@ -39,8 +41,11 @@ test('manifest, package.json and settings.html conform to AGY Dock specification
   assert.equal(/https?:\/\/[^\s'"]+\.(?:js|css)\b/i.test(settingsHtml), false);
 
   // Prohibited standalone files must not exist
-  for (const banned of ['proxy_bridge.mjs', 'setup_notun.mjs', 'updater.mjs', 'sidecar.json']) {
+  for (const banned of ['proxy_bridge.mjs', 'setup_notun.mjs', 'updater.mjs', 'sidecar.json', 'ext_subagent.mjs']) {
     assert.equal(fs.existsSync(path.join(ROOT, 'sidecars', 'beautify_hub', banned)), false);
+  }
+  for (const bannedRoot of ['hooks.json', 'mcp_config.json']) {
+    assert.equal(fs.existsSync(path.join(ROOT, bannedRoot)), false);
   }
 });
 

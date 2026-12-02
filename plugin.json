@@ -1,7 +1,7 @@
 {
   "name": "haoan33.agy-beautify",
   "displayName": "AGY Beautify",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "Modular all-in-one Antigravity beautification & productivity suite (AGY Dock Edition): 10 independent DIY modules, 6 curated atmosphere presets (Cyberpunk Neon Night City + Organic Biophilic) with 8 font packs, Liquid Glass, pure decode speed & TTFT telemetry fix (#8), Linux loopback hardening, dual-layer Plugin Conflict Detection, Official Version Status, Live Chain-of-Thought, side-panel Office preview, subagent-safe auto-compact, Gemini Starlight effort slider, Chinese UI localization, and right-click reveal.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

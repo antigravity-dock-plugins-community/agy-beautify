@@ -10,6 +10,7 @@ PLUGIN_DIR = Path(__file__).resolve().parent.parent
 DIST_DIR = PLUGIN_DIR / "dist"
 
 VALID_PLUGIN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,63}$")
+VALID_CATEGORY_CODES = {"ui", "i18n", "monitor", "docs", "fun", "utility"}
 GENERIC_RUNTIMES = {
     "node",
     "node.exe",
@@ -83,6 +84,12 @@ def verify_zip(zip_path: Path) -> dict[str, object]:
         pm = str(manifest.get("processMatch") or "").strip()
         if not pm or pm.lower() in GENERIC_RUNTIMES:
             raise ValueError(f"Invalid processMatch: {pm!r}")
+        cats = manifest.get("categories")
+        if not isinstance(cats, list) or not cats or not all(isinstance(c, str) and c in VALID_CATEGORY_CODES for c in cats):
+            raise ValueError(f"Invalid categories in agy-plugin.json: {cats!r}")
+        for forbidden in ("sidecars/beautify_hub/updater.mjs", "sidecars/beautify_hub/proxy_bridge.mjs", "sidecars/beautify_hub/setup_notun.mjs", "sidecars/beautify_hub/sidecar.json", "sidecars/beautify_hub/ext_subagent.mjs", "hooks.json", "mcp_config.json"):
+            if forbidden in names:
+                raise ValueError(f"Forbidden standalone file {forbidden!r} found in archive")
 
     sha256 = hashlib.sha256(zip_path.read_bytes()).hexdigest()
     return {

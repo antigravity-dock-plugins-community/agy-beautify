@@ -1,4 +1,4 @@
-> **AGY Dock 托管适配版 (`haoan33.agy-beautify` v2.1.1)**
+> **AGY Dock 托管适配版 (`haoan33.agy-beautify` v2.1.2)**
 >
 > 本仓库基于 [hongyanmo/agy-beautify](https://github.com/hongyanmo/agy-beautify)（`v2.1.0`，MIT License）Fork 并适配 **AGY Dock** 插件规范：
 > - 新增 `agy-plugin.json`、`agy-dock-entry.mjs`（支持 `--daemon` / `--stop` / `--status` 与 `--cdp-port`）及内置设置页 `settings.html`；
@@ -18,7 +18,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Antigravity-2.0%2B-6366f1?style=flat-square" alt="Antigravity 2.0+" />
-    <img src="https://img.shields.io/badge/Version-2.1.1%20(upstream%202.1.0)-10b981?style=flat-square" alt="Version 2.1.1" />
+    <img src="https://img.shields.io/badge/Version-2.1.2%20(upstream%202.1.0)-10b981?style=flat-square" alt="Version 2.1.2" />
     <img src="https://img.shields.io/badge/Platform-Win%20%7C%20macOS%20%7C%20Linux-0ea5e9?style=flat-square" alt="Windows | macOS | Linux" />
     <img src="https://img.shields.io/badge/Dependencies-Zero-38bdf8?style=flat-square" alt="Zero Dependencies" />
     <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="MIT License" />
@@ -27,7 +27,7 @@
 
 ---
 
-**AGY Beautify v2.1.1（基于上游 v2.1.0）** 是一款专为 **Google Antigravity 2.0** 打造的纯原生、零侵入模块化美化与效率套件：支持 **Windows / macOS / Linux** 全平台，零第三方依赖，不修改客户端 `app.asar` 与任何程序文件，**零封号风险**；全部 **10 项 AGY Dock 模块化功能**均可按需自由勾选 DIY，关闭即零残留。
+**AGY Beautify v2.1.2（基于上游 v2.1.0）** 是一款专为 **Google Antigravity 2.0** 打造的纯原生、零侵入模块化美化与效率套件：支持 **Windows / macOS / Linux** 全平台，零第三方依赖，不修改客户端 `app.asar` 与任何程序文件，**零封号风险**；全部 **10 项 AGY Dock 模块化功能**均可按需自由勾选 DIY，关闭即零残留。
 
 ## v2.1.0 核心更新同步（AGY Dock 托管适配）
 
