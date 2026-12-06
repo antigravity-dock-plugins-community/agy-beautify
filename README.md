@@ -1,8 +1,8 @@
-> **AGY Dock 托管适配版 (`haoan33.agy-beautify` v2.1.2)**
+> **AGY Dock 托管适配版 (`haoan33.agy-beautify` v2.2.2)**
 >
-> 本仓库基于 [hongyanmo/agy-beautify](https://github.com/hongyanmo/agy-beautify)（`v2.1.0`，MIT License）Fork 并适配 **AGY Dock** 插件规范：
+> 本仓库基于 [hongyanmo/agy-beautify](https://github.com/hongyanmo/agy-beautify)（`v2.2.1`，MIT License）Fork 并适配 **AGY Dock** 插件规范：
 > - 新增 `agy-plugin.json`、`agy-dock-entry.mjs`（支持 `--daemon` / `--stop` / `--status` 与 `--cdp-port`）及内置设置页 `settings.html`；
-> - 完整保留 `v2.1.0` 新增的 **6 套氛围主题与赛博霓虹高清夜城/森屿自然壁纸**、**8 档主题排版字体包**、**Issue #8 纯解码速度（tok/s）精准统计**、**Linux 全链路防代理加固**，以及 10 项模块化 DIY 开关、首次欢迎向导、插件冲突检测中心、全屏监控台调用明细（含 `tok/s` 与首字延迟 TTFT）、运行中实时思维链与子智能体防重复压缩等全部核心功能；
+> - 完整保留 `v2.2.1` 新增的 **飞书 / 企业微信智能机器人交互卡片与后台静默远程控制（Module #14）**、**全链路任务完成防抢跑门控**、**Antigravity `2.37.0` 适配**、**6 套氛围主题与赛博霓虹高清夜城/森屿自然壁纸**、**8 档主题排版字体包**、**Issue #8 纯解码速度（tok/s）精准统计**、**Linux 全链路防代理加固**，以及 11 项模块化 DIY 开关、首次欢迎向导、插件冲突检测中心、全屏监控台调用明细（含 `tok/s` 与首字延迟 TTFT）、运行中实时思维链与子智能体防重复压缩等全部核心功能；
 > - 移除与 AGY Dock 生命周期冲突或受安全扫描限制的独立自更新器、免 TUN 桌面快捷方式接管、进程重启、独立自卸载及外部 CLI 子代理编排（`ext_subagent` / `hooks` / `mcp`）模块（代理、安装、启停与更新均由 AGY Dock 统一托管）；
 > - 兼容无侧边栏环境变量下的 `daemon/hub_*.json` 配额发现与 CDP 注入。
 
@@ -18,7 +18,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Antigravity-2.0%2B-6366f1?style=flat-square" alt="Antigravity 2.0+" />
-    <img src="https://img.shields.io/badge/Version-2.1.2%20(upstream%202.1.0)-10b981?style=flat-square" alt="Version 2.1.2" />
+    <img src="https://img.shields.io/badge/Version-2.2.2%20(upstream%202.2.1)-10b981?style=flat-square" alt="Version 2.2.2" />
     <img src="https://img.shields.io/badge/Platform-Win%20%7C%20macOS%20%7C%20Linux-0ea5e9?style=flat-square" alt="Windows | macOS | Linux" />
     <img src="https://img.shields.io/badge/Dependencies-Zero-38bdf8?style=flat-square" alt="Zero Dependencies" />
     <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="MIT License" />
@@ -27,9 +27,13 @@
 
 ---
 
-**AGY Beautify v2.1.2（基于上游 v2.1.0）** 是一款专为 **Google Antigravity 2.0** 打造的纯原生、零侵入模块化美化与效率套件：支持 **Windows / macOS / Linux** 全平台，零第三方依赖，不修改客户端 `app.asar` 与任何程序文件，**零封号风险**；全部 **10 项 AGY Dock 模块化功能**均可按需自由勾选 DIY，关闭即零残留。
+**AGY Beautify v2.2.2（基于上游 v2.2.1）** 是一款专为 **Google Antigravity 2.0** 打造的纯原生、零侵入模块化美化与效率套件：支持 **Windows / macOS / Linux** 全平台，零第三方依赖，不修改客户端 `app.asar` 与任何程序文件，**零封号风险**；全部 **11 项 AGY Dock 模块化功能**均可按需自由勾选 DIY，关闭即零残留。
 
-## v2.1.0 核心更新同步（AGY Dock 托管适配）
+## v2.2.1 核心更新同步（AGY Dock 托管适配）
+
+- **📱 飞书 / 企微交互式项目与对话切换卡片（Module #14）**：支持扫码配对与长连接、点击卡片切换项目/对话或后台静默新建，并附带审批放行/截屏/状态按钮与数字直选兜底（默认关闭，可在设置或侧边栏开启）；
+- **✅ 全链路任务完成门控防抢跑**：联合校验官方 `runState`、SQLite 步骤流、后台命令与内置子代理状态，配合 2 次连续空闲与 WAL 落盘复检，防止任务未完成时提前推送；
+- **🛡️ 稳定性与兼容加固**：修复 `injector.mjs` 初始化 TDZ 问题、收紧审批探测与后台会话作用域隔离，并同步 Antigravity `2.37.0` 适配验证。
 
 | 变更维度 | v2.0.3 | v2.1.1 升级内容 |
 | --- | --- | --- |
@@ -42,6 +46,7 @@
 
 | 分类 | 模块 | 功能亮点 |
 | --- | --- | --- |
+| **远程控制** | **📱 飞书 & 企微智能机器人远程桥接** | 免公网 IP 长连接打通飞书与企业微信智能机器人，支持交互式项目/对话切换卡片、扫码配对、审批放行、查状态/截屏及任务完成门控推送（默认关闭） |
 | **视觉美学** | **🎨 液态玻璃与壁纸美化** | `跟随系统 / 浅色 / 深色` 一键切换，6 套精选氛围预设（含赛博霓虹高清夜城壁纸、森屿自然与 8 档自动配对字体包）；`液态玻璃 / 轻柔磨砂 / 纯净实体` 材质、宽表防溢出、支持选图/拖拽/`Ctrl+V / ⌘V` 与 `~/` 路径导入；关闭即 100% 零样式残留 |
 | **视觉美学** | **🔤 全界面自动汉化** | 覆盖顶部菜单、设置全分页、自定义与自动化任务的实时简体中文汉化（跳过对话正文与代码块，关闭即刻还原英文） |
 | **交互增强** | **✦ Gemini 星尘模型滑条** | 输入框正上方悬浮星尘滑条切思考深度与模型家族（`Shift+点击` 开原生菜单） |
@@ -259,7 +264,7 @@ git clone https://github.com/hongyanmo/agy-beautify.git ~/.gemini/config/plugins
 
 ### 方式二：下载 Release 压缩包手动安装
 
-1. 前往本仓库 **Releases** 页面下载最新安装包 **`haoan33.agy-beautify-v2.1.1.zip`**。
+1. 前往本仓库 **Releases** 页面下载最新安装包 **`haoan33.agy-beautify-v2.2.2.zip`**。
 2. 通过 AGY Dock 插件市场一键安装，或手动解压导入（含 `agy-plugin.json`）。
    - Windows: `%USERPROFILE%\.gemini\config\plugins\agy-beautify\plugin.json`
    - macOS / Linux: `~/.gemini/config/plugins/agy-beautify/plugin.json`
@@ -311,16 +316,18 @@ agy-beautify/
 ├── skills/agy-beautify/SKILL.md     # Agent 技能描述
 ├── sidecars/beautify_hub/
 │   ├── sidecar.json                 # Sidecar 注册配置
-│   ├── server.mjs                   # 侧边栏服务、安全模式、与 AGY Dock 生命周期运行时
-│   ├── injector.mjs                 # 页面实时注入引擎（10 模块 DIY/向导/液态玻璃/字体/调用明细/思维链/防重压缩/汉化/右键）
+│   ├── server.mjs                   # 侧边栏服务、安全模式、远程桥接与 AGY Dock 生命周期运行时
+│   ├── injector.mjs                 # 页面实时注入引擎（11 模块 DIY/向导/液态玻璃/字体/调用明细/思维链/防重压缩/汉化/右键）
+│   ├── im_bridge.mjs                # 飞书 & 企业微信长连接、扫码绑定、交互卡片与后台静默遥控桥接
+│   ├── qr_svg.mjs                   # 纯原生零依赖 ISO 二维码 SVG 生成器
 │   ├── loopback_fetch.mjs           # 回环直连代理免疫层（绕过 HTTP_PROXY 与 Undici BAD_PORTS）
 │   ├── conflict_detector.mjs        # 双层插件冲突检测与官方客户端版本/DOM 锚点健康自检
-│   ├── telemetry.mjs                # 本地只读 SQLite 解析（Token/美元/纯解码速度/TTFT/思维链/热力图）
+│   ├── telemetry.mjs                # 本地只读 SQLite 解析（Token/美元/纯解码速度/TTFT/任务完成门控/工作区与思维链）
 │   ├── settings.mjs                 # 模块开关持久化、6 套预设方案、字体包与壁纸管理
 │   ├── i18n_dict.mjs                # 简体中文界面词典
 │   ├── office_preview.mjs           # 零依赖 Office 文档实时解析引擎（Word/Excel/PPT/CSV）
 │   ├── path_utils.mjs               # 三端本地路径解析、文件定位与多终端启动
-│   ├── ui_html.mjs & ui_script.mjs  # 侧边栏控制台界面（外观/模块冲突/用量仪表/界面功能/右键定位）
+│   ├── ui_html.mjs & ui_script.mjs  # 侧边栏控制台界面（外观/模块冲突/用量仪表/界面功能/远程/右键定位）
 │   └── beautify.test.mjs            # Node 原生单元测试
 └── docs/screenshots/                # README 预览截图
 ```

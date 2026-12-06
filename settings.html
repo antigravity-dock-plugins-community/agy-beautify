@@ -432,6 +432,13 @@
           </div>
           <label class="switch"><input id="officePreviewEnabled" type="checkbox" /><span class="slider"></span></label>
         </div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-name">飞书 / 企业微信智能机器人远程桥接</div>
+            <div class="toggle-desc">开启后支持免公网 IP 手机远程发指令、交互卡片切项目/对话与任务完成提醒（默认关闭）</div>
+          </div>
+          <label class="switch"><input id="imBridgeEnabled" type="checkbox" /><span class="slider"></span></label>
+        </div>
       </div>
     </div>
 
@@ -493,6 +500,12 @@
         wallpaperBrightness: 0.96,
         wallpaperSaturation: 1.12,
         officePreviewEnabled: true,
+        imBridgeEnabled: false,
+        imFeishuEnabled: false,
+        imWecomEnabled: false,
+        imWebhookEnabled: false,
+        imNotifyOnDone: true,
+        imNotifyOnApproval: true,
         recentReveals: []
       };
 
@@ -578,7 +591,8 @@
         'revealEnabled',
         'geminiModelPicker',
         'autoChinese',
-        'officePreviewEnabled'
+        'officePreviewEnabled',
+        'imBridgeEnabled'
       ];
 
       function renderPresets() {
@@ -689,7 +703,7 @@
       $('saveBtn').addEventListener('click', () => { void saveCurrent(true); });
       $('safeModeBtn').addEventListener('click', () => {
         const next = { ...currentSettings };
-        for (const k of ['appearanceEnabled', 'geminiModelPicker', 'autoChinese', 'showLiveThoughtChain', 'contextCompactEnabled', 'autoCompactEnabled', 'showSidebarDock', 'showSidebarMonitor', 'showContextCapsule', 'officePreviewEnabled', 'revealEnabled']) {
+        for (const k of ['appearanceEnabled', 'geminiModelPicker', 'autoChinese', 'showLiveThoughtChain', 'contextCompactEnabled', 'autoCompactEnabled', 'showSidebarDock', 'showSidebarMonitor', 'showContextCapsule', 'officePreviewEnabled', 'revealEnabled', 'imBridgeEnabled']) {
           next[k] = false;
         }
         currentSettings = next;

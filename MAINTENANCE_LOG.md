@@ -1,5 +1,25 @@
 # Maintenance Log — haoan33.agy-beautify
 
+## [v2.2.2] - 2026-12-06 13:31
+
+### Summary
+- Merged upstream `hongyanmo/agy-beautify` `v2.2.1` (bringing Module #14 IM Remote Bridge with Feishu/Lark & WeCom WS onboarding, pure-JS QR SVG generator, interactive project/conversation cards, completion gate, and official Antigravity `2.37.0` DOM adaptation) into AGY Dock `v2.2.2`.
+- Removed upstream `sidecars/beautify_hub/sidecar.json` and stripped `External CLI Subagent`, standalone `updater`, `proxy_bridge`, `noTunProxy`, `performSafeUninstall`, and `startSelfReloadWatcher` per AGY Dock hosting rules.
+- Restored `getLatestConversationReply` in `telemetry.mjs` and verified `settings.mjs`, `server.mjs`, `injector.mjs`, `ui_html.mjs`, `conflict_detector.mjs`, `agy-dock-entry.mjs`, `settings.html`, and `scripts/package.py`.
+
+### Files Changed
+- `agy-plugin.json`, `package.json`, `plugin.json`, `README.md`, `README_EN.md`, `agy-dock-entry.mjs` — bumped version to `2.2.2`, wired `imBridge.syncFromSettings` / `stopAll` and `stopAllBackgroundWatches` in daemon lifecycle.
+- `settings.html` — added Module #14 (`imBridgeEnabled`) coexistence toggle and safe-mode control in AGY Dock settings.
+- `scripts/package.py` — included `im_bridge.mjs` and `qr_svg.mjs` in AGY Dock release package and removed forbidden `sidecar.json`.
+- `sidecars/beautify_hub/im_bridge.mjs`, `sidecars/beautify_hub/qr_svg.mjs`, `sidecars/beautify_hub/ui_script.mjs` — imported upstream Module #14 IM Remote Bridge, QR SVG generator, and UI controls.
+- `sidecars/beautify_hub/telemetry.mjs`, `sidecars/beautify_hub/injector.mjs`, `sidecars/beautify_hub/ui_html.mjs`, `sidecars/beautify_hub/server.mjs`, `sidecars/beautify_hub/settings.mjs`, `sidecars/beautify_hub/conflict_detector.mjs`, `sidecars/beautify_hub/beautify.test.mjs` — merged upstream `v2.2.1` remote/DOM improvements while keeping AGY Dock isolation and tests green.
+
+### Verification
+- `Get-ChildItem -Path agy-dock-entry.mjs, sidecars\beautify_hub\*.mjs, test\*.mjs | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }; Write-Output "SYNTAX_OK"` -> `SYNTAX_OK`
+- `node --test sidecars/beautify_hub/beautify.test.mjs test/agy-dock.test.mjs` -> 31/31 tests passed (`fail: 0`, `skipped: 0`)
+- `python scripts/package.py` -> `[OK] haoan33.agy-beautify-v2.2.2.zip | v2.2.2 | files=21 | size=513130 | sha256=f29c0d5ff2eb3e5bd6dca7283c58067ea155bc99f01f62cefde70db359a3cead`
+- `node "D:\Documents\codex\agy plugins mannager\scripts\scan-plugin.mjs" "dist\haoan33.agy-beautify-v2.2.2.zip" --json` -> `riskLevel: "low"`, `blocked: false`, `scannedFiles: 15`
+
 ## [v2.1.2-ci.1] - 2026-12-06 12:27
 
 ### Summary

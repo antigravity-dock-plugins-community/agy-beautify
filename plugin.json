@@ -1,11 +1,12 @@
 {
   "name": "haoan33.agy-beautify",
   "displayName": "AGY Beautify",
-  "version": "2.1.2",
-  "description": "Modular all-in-one Antigravity beautification & productivity suite (AGY Dock Edition): 10 independent DIY modules, 6 curated atmosphere presets (Cyberpunk Neon Night City + Organic Biophilic) with 8 font packs, Liquid Glass, pure decode speed & TTFT telemetry fix (#8), Linux loopback hardening, dual-layer Plugin Conflict Detection, Official Version Status, Live Chain-of-Thought, side-panel Office preview, subagent-safe auto-compact, Gemini Starlight effort slider, Chinese UI localization, and right-click reveal.",
+  "version": "2.2.2",
+  "description": "Modular all-in-one Antigravity beautification & productivity suite (AGY Dock Edition): 11 independent DIY modules including Zero-Dependency Feishu & WeCom Smart Robot Interactive Cards & Silent Background Remote Control, Antigravity 2.37.0 verified compatibility, 6 curated atmosphere presets & 8 font packs, Liquid Glass, pure decode speed & TTFT telemetry, Plugin Conflict Detection, Live Chain-of-Thought, side-panel Office preview, subagent-safe auto-compact, Gemini Starlight effort slider, Chinese UI localization, and right-click reveal.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "/agy-beautify 打开 AGY Beautify 模块 DIY 与美化控制台",
+    "/agy-beautify 打开 AGY Beautify 控制台并配置飞书/企业微信远程控制",
     "/agy-beautify 查看监控台的调用明细、首字速度与美元统计",
     "/agy-beautify 切换赛博霓虹夜城或森屿自然壁纸主题"
   ]

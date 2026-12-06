@@ -19,7 +19,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PID_FILE = path.join(__dirname, 'agy-dock.pid.json');
 const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
 const PLUGIN_ID = PKG.name || 'haoan33.agy-beautify';
-const VERSION = PKG.version || '2.1.2';
+const VERSION = PKG.version || '2.2.2';
 const PREFERRED_PORT = Number(process.env.AGY_BEAUTIFY_PORT || 12412);
 
 export function parseArgs(argv) {
@@ -179,6 +179,10 @@ async function handleDaemon(cdpPortFlag) {
     clearInterval(settingsPollTimer);
     console.log(`[${PLUGIN_ID}] stopping:`, reason);
     try {
+      runtime.stopAllBackgroundWatches?.();
+      runtime.imBridge?.stopAll?.();
+    } catch {}
+    try {
       await injector.stop();
     } catch {}
     try {
@@ -272,6 +276,7 @@ async function handleDaemon(cdpPortFlag) {
     const curSig = JSON.stringify(settingsStore.read());
     if (curSig !== lastSettingsSig) {
       lastSettingsSig = curSig;
+      runtime.imBridge?.syncFromSettings?.(settingsStore.read());
       runtime.bumpSidecarRev();
       void injector.tick();
     }

@@ -52,7 +52,7 @@ export function resolveAntigravityExecutable(execPath = process.execPath) {
   return '';
 }
 
-export const TESTED_OFFICIAL_VERSION = '2.36.0';
+export const TESTED_OFFICIAL_VERSION = '2.37.0';
 const TESTED_ELECTRON_VERSION = '44.9.1';
 
 export function readPackageVersionFromAsar(asarPath) {

@@ -35,10 +35,12 @@ INCLUDE_ROOT_FILES = {
 INCLUDE_HUB_FILES = {
     "conflict_detector.mjs",
     "i18n_dict.mjs",
+    "im_bridge.mjs",
     "injector.mjs",
     "loopback_fetch.mjs",
     "office_preview.mjs",
     "path_utils.mjs",
+    "qr_svg.mjs",
     "server.mjs",
     "settings.mjs",
     "telemetry.mjs",
