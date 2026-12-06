@@ -41,14 +41,16 @@ jobs:
 
           git remote remove upstream 2>/dev/null || true
           git remote add upstream https://github.com/hongyanmo/agy-beautify.git
-          git fetch upstream --tags --prune
+          git fetch upstream --prune --no-tags \
+            "+refs/heads/*:refs/remotes/upstream/*" \
+            "+refs/tags/*:refs/upstream-tags/*"
 
           if [ -n "$INPUT_TAG" ]; then
             UPSTREAM_TAG="$INPUT_TAG"
           else
             UPSTREAM_TAG=$(gh api repos/hongyanmo/agy-beautify/releases/latest --jq '.tag_name' 2>/dev/null || true)
             if [ -z "$UPSTREAM_TAG" ] || [ "$UPSTREAM_TAG" = "null" ]; then
-              UPSTREAM_TAG=$(git tag -l 'v*' --sort=-v:refname | head -n 1)
+              UPSTREAM_TAG=$(git for-each-ref --sort=-v:refname --format='%(refname:strip=2)' refs/upstream-tags/ | grep -E '^v' | head -n 1 || true)
             fi
           fi
 
@@ -58,10 +60,17 @@ jobs:
             exit 0
           fi
 
+          UPSTREAM_REF="refs/upstream-tags/$UPSTREAM_TAG"
+          if ! git rev-parse --verify --quiet "$UPSTREAM_REF^{commit}" >/dev/null; then
+            echo "Upstream tag $UPSTREAM_TAG not found in $UPSTREAM_REF."
+            exit 1
+          fi
+
           echo "upstream_tag=$UPSTREAM_TAG" >> "$GITHUB_OUTPUT"
+          echo "upstream_ref=$UPSTREAM_REF" >> "$GITHUB_OUTPUT"
           echo "Latest upstream tag: $UPSTREAM_TAG"
 
-          if git merge-base --is-ancestor "$UPSTREAM_TAG" HEAD; then
+          if git merge-base --is-ancestor "$UPSTREAM_REF" HEAD; then
             echo "Already up to date with $UPSTREAM_TAG."
             echo "should_sync=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -79,6 +88,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           UPSTREAM_TAG: ${{ steps.fetch_upstream.outputs.upstream_tag }}
+          UPSTREAM_REF: ${{ steps.fetch_upstream.outputs.upstream_ref }}
           BRANCH: ${{ steps.fetch_upstream.outputs.branch }}
           RELEASE_URL: ${{ steps.fetch_upstream.outputs.release_url }}
         run: |
@@ -88,11 +98,12 @@ jobs:
             exit 0
           fi
 
+          git fetch origin "$BRANCH" 2>/dev/null || true
           git checkout -B "$BRANCH" main
 
           MERGE_OK=true
           CONFLICTS=""
-          if ! git merge --no-commit --no-ff "$UPSTREAM_TAG"; then
+          if ! git merge --no-commit --no-ff "$UPSTREAM_REF"; then
             MERGE_OK=false
             CONFLICTS=$(git diff --name-only --diff-filter=U || true)
             git merge --abort || true
@@ -165,8 +176,8 @@ jobs:
 
           本地执行参考：
           \`\`\`bash
-          git fetch upstream --tags
-          git merge $UPSTREAM_TAG
+          git fetch upstream --no-tags "+refs/tags/*:refs/upstream-tags/*"
+          git merge refs/upstream-tags/$UPSTREAM_TAG
           \`\`\`
           EOF
             git add UPSTREAM_SYNC_TODO.md

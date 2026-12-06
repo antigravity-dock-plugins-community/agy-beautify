@@ -1,5 +1,20 @@
 # Maintenance Log — haoan33.agy-beautify
 
+## [v2.1.2-ci.1] - 2026-12-06 12:27
+
+### Summary
+- 修复 `.github/workflows/sync-upstream.yml` 上游自动同步工作流潜在标签冲突与推送前引用同步问题：
+  - 将 `git fetch upstream --tags --prune` 改为隔离命名空间拉取（`+refs/heads/*:refs/remotes/upstream/*` 与 `+refs/tags/*:refs/upstream-tags/*`），并以 `refs/upstream-tags/$UPSTREAM_TAG` 进行祖先判断与合并，防止出现同名标签覆盖冲突；
+  - 在 `--force-with-lease` 推送前补充 `git fetch origin "$BRANCH" || true`。
+- 诊断确认本次 `Sync Upstream AGY Beautify #5` 失败原因为仓库 Actions 权限 `can_approve_pull_request_reviews: false` 导致 `gh pr create` 被 GitHub 拒绝（待用户确认后在 GitHub 仓库开启权限并推送工作流修复）。
+
+### Files Changed
+- `.github/workflows/sync-upstream.yml` — 隔离上游标签命名空间并强化分支推送前置刷新。
+
+### Verification
+- `python -c "import yaml; yaml.safe_load(open('.github/workflows/sync-upstream.yml', encoding='utf-8'))"` -> YAML 语法校验通过。
+- `node --test sidecars/beautify_hub/beautify.test.mjs test/agy-dock.test.mjs` -> `25/25` 全部通过（0 失败，0 跳过）。
+
 ## [v2.1.2] - 2026-12-03 01:03
 
 ### Summary
