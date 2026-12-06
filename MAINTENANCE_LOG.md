@@ -1,5 +1,25 @@
 # Maintenance Log — haoan33.agy-beautify
 
+## [v2.2.2-sync.1] - 2026-12-06 13:47
+
+### Summary
+- 升级上游自动同步工作流，新增 `scripts/sync-auto-resolve.mjs` 并升级 `.github/workflows/sync-upstream.yml`：
+  - 自动清理上游对禁带独立模块（`sidecar.json`、`updater.mjs`、`proxy_bridge.mjs`、`setup_notun.mjs`、`ext_subagent.mjs`、`hooks/`、`mcp/`）带来的删除/修改冲突；
+  - 自动同步 `package.json`、`plugin.json`、`agy-plugin.json`、`agy-dock-entry.mjs` 版本号与描述，并自动将上游新增的 `sidecars/beautify_hub/*.mjs` 纳入 `scripts/package.py`；
+  - 自动处理 `README.md`、`conflict_detector.mjs`、`settings.mjs`、`injector.mjs`、`telemetry.mjs`、`ui_html.mjs`、`beautify.test.mjs` 的已知差异块；仅在全部 `.mjs` 语法检查、自动化测试与打包校验均通过后才提交自动合入结果，否则仅列明真正未能自动解决的剩余文件。
+
+### Files Changed
+- `scripts/sync-auto-resolve.mjs` — 新增上游同步自动适配与冲突解决脚本。
+- `.github/workflows/sync-upstream.yml` — 在合并冲突后调用 `scripts/sync-auto-resolve.mjs`，并串联全部测试与打包门禁验证。
+- `test/agy-dock.test.mjs` — 新增 `sync-auto-resolve` 版本递增与冲突块处理单测。
+- `MAINTENANCE_LOG.md` — 记录本次同步脚本升级与实测验证。
+
+### Verification
+- `node --check` 覆盖所有 `.mjs` 文件 -> `SYNTAX_OK`
+- `node --test sidecars/beautify_hub/beautify.test.mjs test/agy-dock.test.mjs` -> 32/32 tests passed (`fail: 0`, `skipped: 0`)
+- `python scripts/package.py` -> `[OK] haoan33.agy-beautify-v2.2.2.zip | v2.2.2 | files=21`
+- 本地模拟上游升级演练（基于 `v2.2.1` 构造含 `plugin.json` / `sidecar.json` 冲突、`TESTED_OFFICIAL_VERSION` 变更及新增 `sample_new_mod.mjs` 的 `v2.2.2`）-> `sync-auto-resolve.mjs` 返回 `ok: true`, `targetVersion: "2.2.3"`, `unresolvedFiles: []`，随后全量测试通过、打包产物 `haoan33.agy-beautify-v2.2.3.zip` 生成成功。
+
 ## [v2.2.2] - 2026-12-06 13:31
 
 ### Summary

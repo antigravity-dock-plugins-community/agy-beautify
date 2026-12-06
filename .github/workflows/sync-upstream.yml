@@ -101,34 +101,20 @@ jobs:
           git fetch origin "$BRANCH" 2>/dev/null || true
           git checkout -B "$BRANCH" main
 
-          MERGE_OK=true
-          CONFLICTS=""
-          if ! git merge --no-commit --no-ff "$UPSTREAM_REF"; then
-            MERGE_OK=false
-            CONFLICTS=$(git diff --name-only --diff-filter=U || true)
-            git merge --abort || true
-          else
-            # 保护 AGY Dock 规范：确保禁用的独立模块不会被上游带回
-            for banned in \
-              sidecars/beautify_hub/proxy_bridge.mjs \
-              sidecars/beautify_hub/setup_notun.mjs \
-              sidecars/beautify_hub/updater.mjs \
-              sidecars/beautify_hub/sidecar.json \
-              sidecars/beautify_hub/ext_subagent.mjs \
-              hooks.json \
-              hooks/ext_subagent_hook.mjs \
-              mcp_config.json \
-              mcp/dsh_mcp_server.mjs; do
-              if [ -e "$banned" ]; then
-                git rm -f "$banned" >/dev/null 2>&1 || rm -f "$banned"
-              fi
-            done
-            rmdir hooks mcp 2>/dev/null || true
-          fi
+          git merge --no-commit --no-ff "$UPSTREAM_REF" || true
+
+          node scripts/sync-auto-resolve.mjs --upstream-tag "$UPSTREAM_TAG" --upstream-ref "$UPSTREAM_REF" --json > /tmp/sync-resolve.json || true
+          cat /tmp/sync-resolve.json
+
+          RESOLVED_OK=$(node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/sync-resolve.json','utf8')); console.log(r.ok ? 'true' : 'false')")
+          TARGET_VERSION=$(node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/sync-resolve.json','utf8')); console.log(r.targetVersion || '')")
+          CONFLICTS=$(node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/sync-resolve.json','utf8')); console.log([...(r.unresolvedFiles||[]), ...(r.syntaxErrors||[]).map(e=>e.file+': '+e.message)].join('\n'))")
+          AUTO_SUMMARY=$(node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/sync-resolve.json','utf8')); console.log([r.removedBanned?.length?'剔除禁带模块: '+r.removedBanned.join(', '):'', r.addedHubFiles?.length?'纳入打包清单: '+r.addedHubFiles.join(', '):'', r.resolvedFiles?.length?'自动处理冲突: '+r.resolvedFiles.join(', '):''].filter(Boolean).join('；') || '无额外冲突')")
 
           TEST_STATUS="skipped"
           PKG_STATUS="skipped"
-          if [ "$MERGE_OK" = "true" ]; then
+          ALL_CHECKS_OK="false"
+          if [ "$RESOLVED_OK" = "true" ]; then
             if node --test sidecars/beautify_hub/beautify.test.mjs test/agy-dock.test.mjs; then
               TEST_STATUS="passed"
             else
@@ -140,58 +126,75 @@ jobs:
               PKG_STATUS="failed"
             fi
             rm -rf dist/
+            if [ "$TEST_STATUS" = "passed" ] && [ "$PKG_STATUS" = "passed" ]; then
+              ALL_CHECKS_OK="true"
+            fi
           fi
 
-          if [ "$MERGE_OK" = "true" ]; then
+          if [ "$ALL_CHECKS_OK" = "true" ]; then
+            node -e "
+              const fs = require('fs');
+              const logPath = 'MAINTENANCE_LOG.md';
+              const cur = fs.readFileSync(logPath, 'utf8');
+              const header = '# Maintenance Log — haoan33.agy-beautify\n';
+              const entry = '\n## [v$TARGET_VERSION-sync] - ' + new Date().toISOString().slice(0,16).replace('T',' ') + ' UTC\n\n### Summary\n- 自动同步合入上游 \`$UPSTREAM_TAG\`，版本同步至 \`$TARGET_VERSION\`（$AUTO_SUMMARY）。\n\n### Verification\n- \`node --test sidecars/beautify_hub/beautify.test.mjs test/agy-dock.test.mjs\` -> passed\n- \`python3 scripts/package.py\` -> passed\n';
+              const next = cur.startsWith(header) ? header + entry + cur.slice(header.length) : header + entry + '\n' + cur;
+              fs.writeFileSync(logPath, next, 'utf8');
+            "
             git add -A
-            git commit -m "chore(sync): merge upstream hongyanmo/agy-beautify $UPSTREAM_TAG"
-            PR_TITLE="chore(sync): 同步上游 $UPSTREAM_TAG（自动合入，待检查）"
+            git commit -m "chore(sync): auto-merge upstream hongyanmo/agy-beautify $UPSTREAM_TAG (v$TARGET_VERSION)"
+            PR_TITLE="chore(sync): 自动合入上游 $UPSTREAM_TAG → v$TARGET_VERSION（已通过全部检查）"
             PR_BODY=$(cat <<EOF
           检测到上游仓库 [hongyanmo/agy-beautify](https://github.com/hongyanmo/agy-beautify) 发布了新版本 **$UPSTREAM_TAG**（[查看发布说明]($RELEASE_URL)）。
 
           ### 自动合并检查结果
-          - 代码合并：✅ 无冲突合入（已自动剔除 \`proxy_bridge.mjs\` / \`setup_notun.mjs\` / \`updater.mjs\` / \`sidecar.json\`）
+          - 代码合入：✅ 已自动完成（$AUTO_SUMMARY）
+          - 目标版本：\`v$TARGET_VERSION\`
           - 自动化测试 (\`node --test\`)：**$TEST_STATUS**
           - 打包校验 (\`scripts/package.py\`)：**$PKG_STATUS**
 
-          ### 合并前请核对
-          1. 检查 \`agy-plugin.json\`、\`package.json\`、\`agy-dock-entry.mjs\` 与 \`MAINTENANCE_LOG.md\` 中的版本号同步；
-          2. 确认 \`settings.html\` 与 \`injector.mjs\` 是否需要补充或调整共存开关；
-          3. 确认无误后将此草稿（Draft PR）转为正式 PR 并合并，再发布新 Release。
+          ### 合并后收尾
+          1. 确认 \`settings.html\` 与新增开关文案是否需要微调；
+          2. 直接合并此 PR 到 \`main\`，打标发布 \`v$TARGET_VERSION\` Release 即可。
           EOF
           )
           else
+            git merge --abort || true
+            rm -rf dist/
+            FAIL_REASON="${CONFLICTS:-tests=$TEST_STATUS package=$PKG_STATUS}"
             cat > UPSTREAM_SYNC_TODO.md <<EOF
           # 上游同步待办（$UPSTREAM_TAG）
 
           - 上游仓库：[hongyanmo/agy-beautify](https://github.com/hongyanmo/agy-beautify)
           - 最新版本：[$UPSTREAM_TAG]($RELEASE_URL)
           - 检测时间：$(date -u +"%Y-%m-%d %H:%M UTC")
+          - 自动化测试：**$TEST_STATUS** · 打包校验：**$PKG_STATUS**
 
-          以下文件与 AGY Dock 适配版存在合并冲突，需要人工或 AI 协助合并并剥离独立免 TUN / 自更新 / 自卸载模块：
+          以下文件或检查在自动解决常规冲突后仍需人工或 AI 协助处理：
 
           \`\`\`
-          $CONFLICTS
+          $FAIL_REASON
           \`\`\`
 
           本地执行参考：
           \`\`\`bash
           git fetch upstream --no-tags "+refs/tags/*:refs/upstream-tags/*"
-          git merge refs/upstream-tags/$UPSTREAM_TAG
+          git merge --no-commit --no-ff refs/upstream-tags/$UPSTREAM_TAG
+          node scripts/sync-auto-resolve.mjs --upstream-tag "$UPSTREAM_TAG"
           \`\`\`
           EOF
             git add UPSTREAM_SYNC_TODO.md
-            git commit -m "chore(sync): track upstream $UPSTREAM_TAG (conflicts require adaptation)"
-            PR_TITLE="chore(sync): 发现上游新版 $UPSTREAM_TAG（需人工/AI 适配冲突）"
+            git commit -m "chore(sync): track upstream $UPSTREAM_TAG (requires manual check)"
+            PR_TITLE="chore(sync): 发现上游新版 $UPSTREAM_TAG（需人工/AI 复核剩余项）"
             PR_BODY=$(cat <<EOF
           检测到上游仓库 [hongyanmo/agy-beautify](https://github.com/hongyanmo/agy-beautify) 发布了新版本 **$UPSTREAM_TAG**（[查看发布说明]($RELEASE_URL)）。
 
           ### 自动合并状态
-          - ⚠️ 自动合入遇到冲突，已在分支中添加 \`UPSTREAM_SYNC_TODO.md\`（请合并前清理或由 AI 完成适配后删除该文件）。
+          - ⚠️ 已尝试自动剥离禁带模块并解决常见版本/配置冲突，但仍有剩余代码或检查未通过，已在分支中添加 \`UPSTREAM_SYNC_TODO.md\`（解决后请记得清理该文件）。
 
-          **存在冲突的文件：**
+          **需要处理的剩余项：**
           \`\`\`
-          $CONFLICTS
+          $FAIL_REASON
           \`\`\`
 
           你可以直接在本地让 AI 帮你完成：\`AGY BEAUTY 上游更新到 $UPSTREAM_TAG 了，适配一下\`。

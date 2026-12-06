@@ -10,6 +10,7 @@ import vm from 'node:vm';
 import { parseArgs } from '../agy-dock-entry.mjs';
 import { buildRuntimeBundle } from '../sidecars/beautify_hub/injector.mjs';
 import { discoverLiveHubEndpoints } from '../sidecars/beautify_hub/telemetry.mjs';
+import { computeTargetVersion, hasConflictMarkers, resolveConflictHunks } from '../scripts/sync-auto-resolve.mjs';
 
 const execFileAsync = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -334,4 +335,25 @@ test('onboarding wizard closes cleanly on Skip / Close without dangling Referenc
   assert.ok(completeEvt, 'completeOnboarding should be invoked when closing onboarding wizard');
 
   sandbox.__agyBeautifyRuntime?.dispose();
+});
+
+test('sync-auto-resolve handles semver bumps and AGY Dock conflict hunks safely', () => {
+  assert.equal(computeTargetVersion('2.2.2', 'v2.2.2'), '2.2.3');
+  assert.equal(computeTargetVersion('2.2.2', 'v2.3.0'), '2.3.0');
+
+  const sampleConflict = [
+    'const A = 1;',
+    '<<<<<<< HEAD',
+    'const PLUGIN_ROOT_DIR = "agy-dock";',
+    '=======',
+    'const PLUGIN_ROOT_DIR = "upstream";',
+    '>>>>>>> refs/upstream-tags/v2.3.0',
+    'const B = 2;',
+  ].join('\n');
+
+  assert.equal(hasConflictMarkers(sampleConflict), true);
+  const resolved = resolveConflictHunks(sampleConflict, (ours) => ours);
+  assert.equal(resolved.unresolved, false);
+  assert.equal(hasConflictMarkers(resolved.text), false);
+  assert.match(resolved.text, /const PLUGIN_ROOT_DIR = "agy-dock";/);
 });
